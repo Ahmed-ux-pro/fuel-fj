@@ -28,7 +28,6 @@ export function ProfileScreen({
   pushStatus,
   onEnablePush,
   onDisablePush,
-  onSendTest,
 }: {
   profile: ProfileState
   update: UpdateProfile
@@ -43,7 +42,6 @@ export function ProfileScreen({
   pushStatus: PushStatus
   onEnablePush: () => Promise<PushStatus>
   onDisablePush: () => Promise<void>
-  onSendTest: () => Promise<boolean>
 }) {
   const [panel, setPanel] = useState<'home' | 'details' | 'calculations'>(invalid ? 'details' : 'home')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -161,11 +159,9 @@ export function ProfileScreen({
           <RemindersCard
             reminders={reminders}
             onChange={onRemindersChange}
-            daysSinceMeasured={daysSinceMeasured}
             pushStatus={pushStatus}
             onEnablePush={onEnablePush}
             onDisablePush={onDisablePush}
-            onSendTest={onSendTest}
           />
         </>
       )}

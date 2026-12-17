@@ -315,7 +315,6 @@ export function FuelApp() {
             pushStatus={push}
             onEnablePush={enableBackground}
             onDisablePush={disableBackground}
-            onSendTest={sendTestPush}
           />
         ) : (
           <TodayScreen

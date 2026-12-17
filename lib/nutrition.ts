@@ -108,7 +108,7 @@ export function calculatePlan(input: ProfileInput): Plan {
       baseMl: Math.round(baseMl),
       exerciseMl: Math.round(exerciseMl),
       weatherMl,
-      glasses: Math.ceil(totalMl / 250),
+      glasses: Math.ceil(totalMl / GLASS_ML),
     },
   }
 }
@@ -179,7 +179,7 @@ export function splitMeals(plan: Plan): MealTarget[] {
   }))
 }
 
-export const GLASS_ML = 250
+export const GLASS_ML = 200
 
 export const LB_PER_KG = 2.20462
 export const CM_PER_IN = 2.54
