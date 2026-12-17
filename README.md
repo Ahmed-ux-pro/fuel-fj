@@ -15,8 +15,9 @@ Your food data stays on your device. There is no account and no analytics; the o
 - **History** — 30-day calendar with calorie and water rings per day.
 - **Reminders** — meal, water and monthly check-in notifications, in-app and as background web push when the app is closed.
 - **Units** — metric and imperial.
-- **Installable** — web app manifest, icons and a service worker for notifications.
+- **Installable** — web app manifest, 192/512/1024 icons and a service worker for notifications.
 - **Adaptive theme** — follows the device light or dark appearance.
+- **Backups** — export or restore your local profile, meals, history and reminder settings as JSON.
 - **Offline** — the service worker caches the app shell and assets, so Fuel opens and works without a network after the first visit. Everything you log is written to `localStorage` and reminders keep firing while the app is open.
 
 ## Getting started
@@ -113,12 +114,10 @@ The 15-minute grace window means an occasional late or skipped tick does not los
 
 - **Background reminders need the Workflow runtime.** Loops run on Vercel's Workflow infrastructure; on a host without a World configured, only in-app reminders fire. On iOS, web push requires the app to be added to the Home Screen.
 - **Photos share the ~5 MB localStorage budget.** A few dozen photos will fill it; the app warns you when writes fail.
-- **No export or backup.** Clearing browser data loses your history.
 - **No tests or CI.**
 
 ## Roadmap
 
-1. Export / import a JSON backup, and move photos to IndexedDB.
+1. Move photos to IndexedDB to reduce localStorage pressure.
 2. Optional account + Postgres sync (Neon + Drizzle) with local-first fallback.
-3. Dark theme and a proper 192/512 maskable icon set.
-4. Unit and component tests for the nutrition math and storage helpers.
+3. Unit and component tests for the nutrition math and storage helpers.

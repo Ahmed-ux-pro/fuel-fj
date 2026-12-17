@@ -7,6 +7,7 @@ import type { DayLogs, ReminderSettings } from '@/lib/storage'
 import type { PushStatus } from '@/lib/push'
 import type { Num, ProfileState, UpdateProfile } from './fuel-app'
 import { HistoryCalendar } from './history-calendar'
+import { DataBackupCard } from './data-backup-card'
 import { RemindersCard } from './reminders-card'
 
 const round1 = (n: number) => Math.round(n * 10) / 10
@@ -62,6 +63,8 @@ export function ProfileScreen({
       </header>
 
       <HistoryCalendar days={days} todayKey={todayKey} />
+
+      <DataBackupCard />
 
       <Card title="Body">
         <p className="-mt-2 text-xs text-muted-foreground">
