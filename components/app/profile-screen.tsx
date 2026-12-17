@@ -7,7 +7,6 @@ import type { DayLogs, ReminderSettings } from '@/lib/storage'
 import type { PushStatus } from '@/lib/push'
 import type { Num, ProfileState, UpdateProfile } from './fuel-app'
 import { HistoryCalendar } from './history-calendar'
-import { DataBackupCard } from './data-backup-card'
 import { RemindersCard } from './reminders-card'
 
 const round1 = (n: number) => Math.round(n * 10) / 10
@@ -58,13 +57,11 @@ export function ProfileScreen({
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Profile</h1>
         <p className="leading-relaxed text-muted-foreground text-pretty">
-          Your progress is stored on this device. Upload a backup to save it on the server.
+          Your progress is stored on this device.
         </p>
       </header>
 
       <HistoryCalendar days={days} todayKey={todayKey} />
-
-      <DataBackupCard />
 
       <Card title="Body">
         <p className="-mt-2 text-xs text-muted-foreground">
