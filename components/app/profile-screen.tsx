@@ -148,7 +148,7 @@ export function ProfileScreen({
         />
       </Card>
 
-      <RemindersCard reminders={reminders} onChange={onRemindersChange} daysSinceMeasured={daysSinceMeasured} />
+      <RemindersCard reminders={reminders} onChange={onRemindersChange} />
 
       {onDone && (
         <button

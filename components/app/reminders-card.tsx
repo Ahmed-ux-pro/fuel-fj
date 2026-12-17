@@ -1,10 +1,10 @@
 'use client'
 
 import { useId, useState, useSyncExternalStore } from 'react'
-import { Bell, BellOff, CalendarClock } from 'lucide-react'
+import { Bell, BellOff } from 'lucide-react'
 import type { MealId } from '@/lib/nutrition'
 import { notificationPermission, requestNotifications, showReminder, type Permission } from '@/lib/reminders'
-import { MEASURE_EVERY_DAYS, type ReminderSettings } from '@/lib/storage'
+import type { ReminderSettings } from '@/lib/storage'
 import { Segmented } from '@/components/fitness/controls'
 import { cn } from '@/lib/utils'
 
@@ -15,17 +15,14 @@ const subscribe = () => () => {}
 export function RemindersCard({
   reminders,
   onChange,
-  daysSinceMeasured,
 }: {
   reminders: ReminderSettings
   onChange: (next: ReminderSettings) => void
-  daysSinceMeasured: number
 }) {
   const initialPermission = useSyncExternalStore<Permission>(subscribe, notificationPermission, () => 'default')
   const [permission, setPermission] = useState<Permission | null>(null)
   const perm = permission ?? initialPermission
   const set = <K extends keyof ReminderSettings>(key: K, value: ReminderSettings[K]) => onChange({ ...reminders, [key]: value })
-  const nextIn = Math.max(0, MEASURE_EVERY_DAYS - daysSinceMeasured)
 
   async function toggle() {
     if (reminders.enabled) return set('enabled', false)
@@ -33,7 +30,7 @@ export function RemindersCard({
     setPermission(result)
     if (result === 'granted') {
       onChange({ ...reminders, enabled: true })
-      showReminder('Reminders are on', 'You will get meal, water and monthly check-in reminders.', 'fuel-test')
+      showReminder('Reminders are on', 'You will get meal and water reminders.', 'fuel-test')
     }
   }
 
@@ -125,14 +122,6 @@ export function RemindersCard({
         </div>
       </fieldset>
 
-      <div className="flex items-start gap-3 rounded-2xl bg-secondary p-3">
-        <CalendarClock className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
-        <p className="text-sm leading-relaxed text-foreground">
-          <span className="font-medium">Monthly check-in</span>
-          {` — a separate reminder to update your weight, height and age every ${MEASURE_EVERY_DAYS} days. `}
-          <span className="text-muted-foreground">{nextIn === 0 ? 'Due now.' : `Next in ${nextIn} day${nextIn === 1 ? '' : 's'}.`}</span>
-        </p>
-      </div>
     </section>
   )
 }
