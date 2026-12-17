@@ -1,15 +1,13 @@
 'use client'
 
-import { FlaskConical, House, UserRound, UtensilsCrossed, type LucideIcon } from 'lucide-react'
+import { UserRound, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export type Tab = 'today' | 'meals' | 'profile' | 'science'
+export type Tab = 'fuel' | 'profile'
 
 const ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: 'today', label: 'Today', icon: House },
-  { id: 'meals', label: 'Fuel', icon: UtensilsCrossed },
+  { id: 'fuel', label: 'Fuel', icon: UtensilsCrossed },
   { id: 'profile', label: 'Profile', icon: UserRound },
-  { id: 'science', label: 'How', icon: FlaskConical },
 ]
 
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {

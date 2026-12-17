@@ -36,9 +36,7 @@ import { disablePush, enablePush, pushStatus, sendTestPush, syncPush, type PushS
 import type { PushSchedule } from '@/lib/push-types'
 import { BottomNav, type Tab } from './bottom-nav'
 import { TodayScreen } from './today-screen'
-import { MealsScreen } from './meals-screen'
 import { ProfileScreen } from './profile-screen'
-import { ScienceScreen } from './science-screen'
 import { AddMealSheet } from './add-meal-sheet'
 
 export type Num = number | ''
@@ -72,7 +70,6 @@ const DEFAULT_PROFILE: ProfileState = {
 }
 
 const MEASUREMENT_KEYS: (keyof ProfileState)[] = ['age', 'weightKg', 'heightCm']
-const TABS: Tab[] = ['today', 'meals', 'profile', 'science']
 const DAY_MS = 86_400_000
 
 function toPlan(p: ProfileState): Plan | null {
@@ -100,7 +97,7 @@ function sameTarget(a: DayTarget | undefined, b: DayTarget) {
 
 export function FuelApp() {
   const [hydrated, setHydrated] = useState(false)
-  const [tab, setTab] = useState<Tab>('today')
+  const [tab, setTab] = useState<Tab>('fuel')
   const [profile, setProfile] = useState<ProfileState>(DEFAULT_PROFILE)
   const [days, setDays] = useState<DayLogs>({})
   const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS)
@@ -121,8 +118,9 @@ export function FuelApp() {
       mealTimes: { ...DEFAULT_REMINDERS.mealTimes, ...storedReminders.mealTimes },
     })
     setMeasuredAt(readJSON<string>(KEYS.measuredAt, '') || new Date().toISOString())
-    const requested = new URLSearchParams(window.location.search).get('tab') as Tab | null
-    if (requested && TABS.includes(requested)) setTab(requested)
+    const requested = new URLSearchParams(window.location.search).get('tab')
+    if (requested === 'profile') setTab('profile')
+    else if (requested && ['fuel', 'today', 'meals'].includes(requested)) setTab('fuel')
     registerWorker()
       .then(() => pushStatus())
       .then(setPush)
@@ -307,18 +305,19 @@ export function FuelApp() {
             profile={profile}
             update={update}
             invalid={!plan}
-            onDone={plan ? () => changeTab('today') : undefined}
+            onDone={plan ? () => changeTab('fuel') : undefined}
+            plan={plan}
             days={days}
             todayKey={todayKey}
             reminders={reminders}
             onRemindersChange={setReminders}
             daysSinceMeasured={daysSinceMeasured}
-  pushStatus={push}
-  onEnablePush={enableBackground}
-  onDisablePush={disableBackground}
-  onSendTest={sendTestPush}
-  />
-        ) : tab === 'today' ? (
+            pushStatus={push}
+            onEnablePush={enableBackground}
+            onDisablePush={disableBackground}
+            onSendTest={sendTestPush}
+          />
+        ) : (
           <TodayScreen
             plan={plan}
             profile={profile}
@@ -328,25 +327,12 @@ export function FuelApp() {
             totals={totals}
             onToggleMeal={toggleMeal}
             onAddMeal={openSheet}
+            onRemoveCustom={removeCustom}
             waterMl={todayLog.waterMl}
             onWaterChange={setWater}
             onNavigate={changeTab}
             measurementDue={measurementDue}
           />
-        ) : tab === 'meals' ? (
-          <MealsScreen
-            meals={meals}
-            eaten={todayLog.eaten}
-            custom={todayLog.custom}
-            onToggleMeal={toggleMeal}
-            onAddMeal={openSheet}
-            onRemoveCustom={removeCustom}
-            water={plan.water}
-            waterMl={todayLog.waterMl}
-            onWaterChange={setWater}
-          />
-        ) : (
-          <ScienceScreen plan={plan} profile={profile} />
         )}
       </main>
       <BottomNav tab={plan ? tab : 'profile'} onChange={changeTab} />

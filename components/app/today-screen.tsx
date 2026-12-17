@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { CalendarClock, Check, ChevronRight, Dumbbell, Plus, ThermometerSun } from 'lucide-react'
+import { CalendarClock, Check, ChevronRight, Dumbbell, Plus, ThermometerSun, Trash2 } from 'lucide-react'
 import { CLIMATES, type MealId, type MealTarget, type Plan } from '@/lib/nutrition'
 import type { CustomMeal, Totals } from '@/lib/storage'
 import { CustomThumb } from './meals-screen'
@@ -19,6 +19,7 @@ export function TodayScreen({
   totals: consumed,
   onToggleMeal,
   onAddMeal,
+  onRemoveCustom,
   waterMl,
   onWaterChange,
   onNavigate,
@@ -32,6 +33,7 @@ export function TodayScreen({
   totals: Totals
   onToggleMeal: (id: MealId) => void
   onAddMeal: (slot?: MealId) => void
+  onRemoveCustom: (id: string) => void
   waterMl: number
   onWaterChange: (ml: number) => void
   onNavigate: (tab: Tab) => void
@@ -45,8 +47,8 @@ export function TodayScreen({
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary" suppressHydrationWarning>
           {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         </p>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground text-balance">Today</h1>
-        <p className="-mt-1 text-sm leading-relaxed text-muted-foreground">A steady day starts with a little progress.</p>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground text-balance">Fuel</h1>
+        <p className="-mt-1 text-sm leading-relaxed text-muted-foreground">Your daily meals, hydration and progress.</p>
         <button
           type="button"
           onClick={() => onNavigate('profile')}
@@ -92,23 +94,21 @@ export function TodayScreen({
           <h2 id="meals-heading" className="text-sm font-medium text-muted-foreground">
             Meals
           </h2>
-          <button type="button" onClick={() => onNavigate('meals')} className="text-sm font-medium text-primary">
-            Full plan
-          </button>
+            <span className="text-xs text-muted-foreground">{meals.length} meal slots</span>
         </div>
         <ul className="flex flex-col gap-2">
           {meals.map((meal) => {
             const logged = customBySlot.get(meal.id)
             const done = !!eaten[meal.id] || !!logged
             return (
-              <li key={meal.id}>
+              <li key={meal.id} className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => logged ? onAddMeal(meal.id) : onToggleMeal(meal.id)}
                   aria-pressed={done}
                   aria-label={logged ? `Replace your ${meal.name.toLowerCase()} meal` : done ? `Undo ${meal.name} as eaten` : `Mark ${meal.name} as eaten`}
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors active:scale-[0.99]',
+                    'flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-2 text-left transition-colors active:scale-[0.99]',
                     done ? 'bg-secondary' : 'hover:bg-secondary/60',
                   )}
                 >
@@ -129,15 +129,24 @@ export function TodayScreen({
                   </span>
                   <span
                     className={cn(
-                      'flex size-8 items-center justify-center rounded-full transition-all duration-300',
+                      'flex size-8 shrink-0 items-center justify-center rounded-full transition-all duration-300',
                       done ? 'scale-100 bg-accent text-accent-foreground' : 'scale-90 ring-2 ring-inset ring-border',
                     )}
                     aria-hidden="true"
                   >
                     {done && <Check className="size-4" />}
                   </span>
-                  <span className="sr-only">{logged ? 'Your meal replaces the suggestion' : done ? 'Eaten' : 'Mark as eaten'}</span>
                 </button>
+                {logged && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveCustom(logged.id)}
+                    aria-label={`Remove ${logged.name} and restore suggested ${meal.name}`}
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </button>
+                )}
               </li>
             )
           })}
