@@ -2,16 +2,18 @@ import { NextResponse } from 'next/server'
 import { eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { cronRuns, pushSubscriptions } from '@/lib/db/schema'
-import { dueForSchedule, localNow } from '@/lib/push-schedule'
-import { sendPush } from '@/lib/push-server'
+import { deliverDueForSubscription } from '@/lib/push-deliver'
+import { ensurePushLoop } from '@/lib/push-loop'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 export const maxDuration = 60
 
 const THROTTLE_SECONDS = 50
-const DAILY_KEY = /^\d{4}-\d{2}-\d{2}:/
+const MAX_PER_RUN = 100
 
+// Safety net for the durable reminder loops: delivers anything already due and
+// restarts a loop whose run has finished or failed. Safe to call at any time.
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
   if (secret) {
@@ -37,49 +39,29 @@ export async function GET(request: Request) {
     return NextResponse.json({ skipped: 'recent run' })
   }
 
-  const subscriptions = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.enabled, true))
-  const now = new Date()
+  const subscriptions = await db
+    .select()
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.enabled, true))
+    .limit(MAX_PER_RUN)
+
   let sent = 0
   let pruned = 0
+  let repaired = 0
 
   for (const subscription of subscriptions) {
-    const due = dueForSchedule(subscription.schedule, subscription.timezone, now)
-    const already = subscription.lastSent ?? {}
-    const fresh = due.filter((item) => !already[item.key])
-    if (fresh.length === 0) continue
-
-    const today = localNow(subscription.timezone, now).date
-    const nextSent: Record<string, true> = {}
-    for (const [key, value] of Object.entries(already)) {
-      if (!DAILY_KEY.test(key) || key.startsWith(today)) nextSent[key] = value
-    }
-
-    let gone = false
-    for (const item of fresh) {
-      try {
-        await sendPush(subscription, { title: item.title, body: item.body, url: item.url, tag: item.tag })
-        nextSent[item.key] = true
-        sent += 1
-      } catch (error) {
-        const status = (error as { statusCode?: number }).statusCode
-        if (status === 404 || status === 410) {
-          gone = true
-          break
-        }
-      }
-    }
-
-    if (gone) {
-      await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, subscription.id))
+    const result = await deliverDueForSubscription(subscription)
+    sent += result.sent
+    if (result.gone) {
       pruned += 1
       continue
     }
-
-    await db
-      .update(pushSubscriptions)
-      .set({ lastSent: nextSent, updatedAt: new Date() })
-      .where(eq(pushSubscriptions.id, subscription.id))
+    try {
+      if ((await ensurePushLoop(subscription.id)) === 'started') repaired += 1
+    } catch {
+      // Try again on the next run.
+    }
   }
 
-  return NextResponse.json({ checked: subscriptions.length, sent, pruned })
+  return NextResponse.json({ checked: subscriptions.length, sent, pruned, repaired })
 }

@@ -21,7 +21,6 @@ export interface DueNotification {
   title: string
   body: string
   url: string
-  tag: string
 }
 
 export function toMinutes(hhmm: string) {
@@ -53,11 +52,10 @@ export function dueForSchedule(schedule: PushSchedule, timeZone: string, now = n
 
   if (schedule.measureDueAt && date >= schedule.measureDueAt) {
     due.push({
-      key: `measure:${schedule.measureDueAt}`,
+      key: `${date}:measure`,
       title: 'Monthly check-in',
       body: 'Update your weight, height and age so your targets stay accurate.',
       url: '/?tab=profile',
-      tag: 'fuel-measure',
     })
   }
 
@@ -70,7 +68,6 @@ export function dueForSchedule(schedule: PushSchedule, timeZone: string, now = n
         title: `Time for ${meal.name.toLowerCase()}`,
         body: `Aim for about ${meal.kcal} kcal and ${meal.protein} g protein.`,
         url: '/?tab=meals',
-        tag: `fuel-meal-${meal.id}`,
       })
     }
   }
@@ -89,13 +86,84 @@ export function dueForSchedule(schedule: PushSchedule, timeZone: string, now = n
           title: 'Drink some water',
           body: `Have a glass now${target}.`,
           url: '/?tab=today',
-          tag: 'fuel-water',
         })
       }
     }
   }
 
   return due
+}
+
+function addDays(date: string, days: number) {
+  const [y, m, d] = date.split('-').map(Number)
+  const next = new Date(Date.UTC(y, m - 1, d + days))
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`
+}
+
+// Convert a wall-clock time in a time zone to an epoch timestamp. A second
+// pass settles the offset when the date crosses a DST change.
+function zonedTimeToUtc(date: string, minutes: number, timeZone: string) {
+  const [y, m, d] = date.split('-').map(Number)
+  const wall = Date.UTC(y, m - 1, d, Math.floor(minutes / 60), minutes % 60)
+  let t = wall
+  for (let i = 0; i < 2; i += 1) {
+    const local = localNow(timeZone, new Date(t))
+    const [ly, lm, ld] = local.date.split('-').map(Number)
+    const localMs = Date.UTC(ly, lm - 1, ld, Math.floor(local.minutes / 60), local.minutes % 60)
+    const next = wall - (localMs - t)
+    if (next === t) break
+    t = next
+  }
+  return t
+}
+
+// The next moment a reminder becomes due, so the background loop can sleep
+// until then instead of polling. Returns null when nothing is scheduled.
+export function nextDueAt(
+  schedule: PushSchedule,
+  timeZone: string,
+  now = new Date(),
+  lastSent: Record<string, true> = {},
+): number | null {
+  if (!schedule?.enabled) return null
+
+  const { date } = localNow(timeZone, now)
+  const nowMs = now.getTime()
+  const muted = schedule.muted?.date === date ? schedule.muted : null
+  const candidates: number[] = []
+
+  if (schedule.measureDueAt) {
+    if (date >= schedule.measureDueAt) {
+      if (!lastSent[`${date}:measure`]) return nowMs
+      candidates.push(zonedTimeToUtc(addDays(date, 1), 0, timeZone))
+    } else {
+      candidates.push(zonedTimeToUtc(schedule.measureDueAt, 0, timeZone))
+    }
+  }
+
+  for (const meal of schedule.meals ?? []) {
+    if (muted?.meals?.includes(meal.id)) continue
+    const at = toMinutes(schedule.mealTimes?.[meal.id] ?? '')
+    for (const offset of [0, 1]) {
+      const t = zonedTimeToUtc(addDays(date, offset), at, timeZone)
+      if (t > nowMs) candidates.push(t)
+    }
+  }
+
+  if (schedule.water && !muted?.water) {
+    const from = toMinutes(schedule.waterFrom)
+    const to = toMinutes(schedule.waterTo)
+    const every = Math.max(30, schedule.waterEveryMin || 90)
+    for (const offset of [0, 1]) {
+      const day = addDays(date, offset)
+      for (let m = from; m <= to; m += every) {
+        const t = zonedTimeToUtc(day, m, timeZone)
+        if (t > nowMs) candidates.push(t)
+      }
+    }
+  }
+
+  return candidates.length > 0 ? Math.min(...candidates) : null
 }
 
 function safeTime(value: unknown, fallback: string) {

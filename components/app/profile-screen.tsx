@@ -24,6 +24,7 @@ export function ProfileScreen({
   pushStatus,
   onEnablePush,
   onDisablePush,
+  onSendTest,
 }: {
   profile: ProfileState
   update: UpdateProfile
@@ -37,6 +38,7 @@ export function ProfileScreen({
   pushStatus: PushStatus
   onEnablePush: () => Promise<PushStatus>
   onDisablePush: () => Promise<void>
+  onSendTest: () => Promise<boolean>
 }) {
   const { units, weightKg, heightCm } = profile
   const weightDisplay: Num = weightKg === '' ? '' : units === 'metric' ? weightKg : round1(weightKg * LB_PER_KG)
@@ -159,10 +161,11 @@ export function ProfileScreen({
         reminders={reminders}
         onChange={onRemindersChange}
         daysSinceMeasured={daysSinceMeasured}
-        pushStatus={pushStatus}
-        onEnablePush={onEnablePush}
-        onDisablePush={onDisablePush}
-      />
+  pushStatus={pushStatus}
+  onEnablePush={onEnablePush}
+  onDisablePush={onDisablePush}
+  onSendTest={onSendTest}
+  />
 
       {onDone && (
         <button

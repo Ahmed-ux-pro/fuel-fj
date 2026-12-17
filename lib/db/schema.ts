@@ -10,6 +10,10 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
   schedule: jsonb('schedule').$type<PushSchedule>().notNull(),
   enabled: boolean('enabled').notNull().default(true),
   lastSent: jsonb('last_sent').$type<Record<string, true>>().notNull().default({}),
+  // The durable reminder loop for this subscription. `generation` is bumped
+  // before a new loop starts so a superseded loop exits at its next wake.
+  generation: integer('generation').notNull().default(0),
+  runId: text('run_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })

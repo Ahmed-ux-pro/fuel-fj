@@ -47,6 +47,7 @@ export async function sendPush(
   return sendNotification(
     { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
     JSON.stringify(payload),
-    { TTL: 900 },
+    // Keep a queued reminder for an hour so a device that is briefly offline still gets it.
+    { TTL: 3600 },
   )
 }

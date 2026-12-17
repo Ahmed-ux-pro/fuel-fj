@@ -40,10 +40,11 @@ export function TodayScreen({
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground" suppressHydrationWarning>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary" suppressHydrationWarning>
           {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         </p>
         <h1 className="text-3xl font-bold tracking-tight text-foreground text-balance">Today</h1>
+        <p className="-mt-1 text-sm leading-relaxed text-muted-foreground">A steady day starts with a little progress.</p>
         <button
           type="button"
           onClick={() => onNavigate('profile')}
@@ -171,9 +172,14 @@ function CalorieCard({
 
   return (
     <section aria-labelledby="cal-heading" className="flex flex-col gap-6 rounded-3xl bg-card p-5 ring-1 ring-border">
-      <h2 id="cal-heading" className="text-sm font-medium text-muted-foreground">
-        Calories
-      </h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="cal-heading" className="text-sm font-medium text-muted-foreground">
+          Calories
+        </h2>
+        <span className="rounded-full bg-secondary px-3 py-1 font-mono text-xs text-foreground">
+          {`${Math.round(progress * 100)}% of goal`}
+        </span>
+      </div>
       <div className="relative mx-auto size-48">
         <svg viewBox="0 0 200 200" className="size-full -rotate-90" aria-hidden="true">
           <circle cx="100" cy="100" r={RADIUS} fill="none" strokeWidth="16" className="stroke-secondary" />
@@ -192,7 +198,8 @@ function CalorieCard({
         <div className="absolute inset-0 flex flex-col items-center justify-center" aria-live="polite">
           <span className="font-mono text-4xl font-semibold text-foreground">{remaining.toLocaleString('en-US')}</span>
           <span className="text-sm text-muted-foreground">kcal left</span>
-          <span className="mt-1 font-mono text-xs text-muted-foreground">{`of ${plan.target.toLocaleString('en-US')}`}</span>
+          <span className="mt-1 font-mono text-xs text-muted-foreground">{`${consumed.kcal.toLocaleString('en-US')} kcal eaten`}</span>
+          <span className="font-mono text-xs text-muted-foreground">{`of ${plan.target.toLocaleString('en-US')} kcal`}</span>
         </div>
       </div>
       <div className="flex flex-col gap-3">

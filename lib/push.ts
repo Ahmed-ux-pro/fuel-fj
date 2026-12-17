@@ -93,6 +93,21 @@ export async function syncPush(schedule: PushSchedule) {
   }
 }
 
+export async function sendTestPush() {
+  const subscription = await currentSubscription()
+  if (!subscription) return false
+  try {
+    const response = await fetch('/api/push/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: subscription.endpoint }),
+    })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
 export async function disablePush() {
   const subscription = await currentSubscription()
   if (!subscription) return

@@ -20,6 +20,7 @@ export function RemindersCard({
   pushStatus,
   onEnablePush,
   onDisablePush,
+  onSendTest,
 }: {
   reminders: ReminderSettings
   onChange: (next: ReminderSettings) => void
@@ -27,13 +28,22 @@ export function RemindersCard({
   pushStatus: PushStatus
   onEnablePush: () => Promise<PushStatus>
   onDisablePush: () => Promise<void>
+  onSendTest: () => Promise<boolean>
 }) {
   const initialPermission = useSyncExternalStore<Permission>(subscribe, notificationPermission, () => 'default')
   const [permission, setPermission] = useState<Permission | null>(null)
+  const [testState, setTestState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle')
   const perm = permission ?? initialPermission
   const set = <K extends keyof ReminderSettings>(key: K, value: ReminderSettings[K]) => onChange({ ...reminders, [key]: value })
   const nextIn = Math.max(0, MEASURE_EVERY_DAYS - daysSinceMeasured)
   const backgroundOn = pushStatus === 'on' && reminders.enabled
+
+  async function sendTest() {
+    setTestState('sending')
+    const ok = await onSendTest()
+    setTestState(ok ? 'sent' : 'failed')
+    window.setTimeout(() => setTestState('idle'), 4000)
+  }
 
   async function toggle() {
     if (reminders.enabled) return set('enabled', false)
@@ -105,14 +115,33 @@ export function RemindersCard({
                   ? 'On iPhone, add Fuel to your Home Screen to get reminders while it is closed.'
                   : 'Get meal and water reminders while Fuel is closed.'}
           </p>
+          <span role="status" aria-live="polite" className="sr-only">
+            {testState === 'sent' ? 'Test notification sent.' : testState === 'failed' ? 'Test notification failed.' : ''}
+          </span>
           {backgroundOn ? (
-            <button
-              type="button"
-              onClick={() => void onDisablePush()}
-              className="self-start text-sm font-medium text-accent underline-offset-4 hover:underline"
-            >
-              Turn off
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => void sendTest()}
+                disabled={testState === 'sending'}
+                className="text-sm font-medium text-accent underline-offset-4 hover:underline disabled:opacity-60"
+              >
+                {testState === 'sending'
+                  ? 'Sending…'
+                  : testState === 'sent'
+                    ? 'Sent'
+                    : testState === 'failed'
+                      ? 'Try again'
+                      : 'Send test'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void onDisablePush()}
+                className="text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
+              >
+                Turn off
+              </button>
+            </div>
           ) : pushStatus === 'off' || pushStatus === 'on' ? (
             <button
               type="button"

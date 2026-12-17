@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { WifiOff } from 'lucide-react'
 import {
   calculatePlan,
   splitMeals,
@@ -31,7 +32,7 @@ import {
   type ReminderSettings,
 } from '@/lib/storage'
 import { dueReminders, fireDue, registerWorker } from '@/lib/reminders'
-import { disablePush, enablePush, pushStatus, syncPush, type PushStatus } from '@/lib/push'
+import { disablePush, enablePush, pushStatus, sendTestPush, syncPush, type PushStatus } from '@/lib/push'
 import type { PushSchedule } from '@/lib/push-types'
 import { BottomNav, type Tab } from './bottom-nav'
 import { TodayScreen } from './today-screen'
@@ -108,6 +109,7 @@ export function FuelApp() {
   const [sheetSlot, setSheetSlot] = useState<MealId | null>(null)
   const [storageFull, setStorageFull] = useState(false)
   const [push, setPush] = useState<PushStatus>('off')
+  const [online, setOnline] = useState(true)
 
   useEffect(() => {
     const storedReminders = readJSON<Partial<ReminderSettings>>(KEYS.reminders, {})
@@ -126,6 +128,17 @@ export function FuelApp() {
       .then(setPush)
       .catch(() => {})
     setHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    update()
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
   }, [])
 
   useEffect(() => {
@@ -263,6 +276,15 @@ export function FuelApp() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background md:border-x md:border-border">
+      {!online && (
+        <p
+          role="status"
+          className="sticky top-0 z-20 flex items-center justify-center gap-2 border-b border-border bg-secondary px-4 pb-2 pt-[max(env(safe-area-inset-top),0.5rem)] text-center text-xs font-medium text-foreground"
+        >
+          <WifiOff className="size-3.5 shrink-0" aria-hidden="true" />
+          Offline — your data is saved on this device.
+        </p>
+      )}
       <main className="flex-1 px-4 pb-32 pt-[max(env(safe-area-inset-top),1.5rem)]">
         {storageFull && (
           <p role="alert" className="mb-4 rounded-2xl bg-destructive/10 p-3 text-sm text-destructive">
@@ -280,10 +302,11 @@ export function FuelApp() {
             reminders={reminders}
             onRemindersChange={setReminders}
             daysSinceMeasured={daysSinceMeasured}
-            pushStatus={push}
-            onEnablePush={enableBackground}
-            onDisablePush={disableBackground}
-          />
+  pushStatus={push}
+  onEnablePush={enableBackground}
+  onDisablePush={disableBackground}
+  onSendTest={sendTestPush}
+  />
         ) : tab === 'today' ? (
           <TodayScreen
             plan={plan}

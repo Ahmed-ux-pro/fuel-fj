@@ -3,6 +3,7 @@ import { count, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { pushSubscriptions } from '@/lib/db/schema'
 import { sanitizeSchedule } from '@/lib/push-schedule'
+import { ensurePushLoop } from '@/lib/push-loop'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -75,13 +76,23 @@ export async function POST(request: Request) {
     }
   }
 
-  await db
+  const [saved] = await db
     .insert(pushSubscriptions)
     .values({ endpoint, p256dh, auth, timezone, schedule, enabled: true, updatedAt: new Date() })
     .onConflictDoUpdate({
       target: pushSubscriptions.endpoint,
       set: { p256dh, auth, timezone, schedule, enabled: true, updatedAt: new Date() },
     })
+    .returning({ id: pushSubscriptions.id })
+
+  if (saved) {
+    try {
+      await ensurePushLoop(saved.id)
+    } catch (error) {
+      // The subscription is saved; the daily cron repairs a missing loop.
+      console.error('Could not start the reminder loop', error)
+    }
+  }
 
   return NextResponse.json({ ok: true })
 }

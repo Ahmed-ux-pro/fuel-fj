@@ -16,6 +16,8 @@ Your food data stays on your device. There is no account and no analytics; the o
 - **Reminders** — meal, water and monthly check-in notifications, in-app and as background web push when the app is closed.
 - **Units** — metric and imperial.
 - **Installable** — web app manifest, icons and a service worker for notifications.
+- **Adaptive theme** — follows the device light or dark appearance.
+- **Offline** — the service worker caches the app shell and assets, so Fuel opens and works without a network after the first visit. Everything you log is written to `localStorage` and reminders keep firing while the app is open.
 
 ## Getting started
 
@@ -68,15 +70,19 @@ lib/
   nutrition.ts          formulas, meal templates, types
   storage.ts            localStorage schema and day helpers
   reminders.ts          in-app notification scheduling
-  push.ts               browser subscribe / sync / disable
+  push.ts               browser subscribe / sync / disable / test
   push-server.ts        VAPID keys and web-push delivery
   push-schedule.ts      timezone-aware due calculation and sanitizing
+  push-deliver.ts       sends due reminders and records what was sent
+  push-loop.ts          starts, wakes and repairs the per-subscription loop
   push-types.ts         shared push schedule types
   db/                   Drizzle client and schema (Neon Postgres)
   site.ts               canonical site URL
+workflows/
+  push-reminders.ts     durable sleep-until-due reminder loop
 public/
   meals/                meal photos
-  sw.js                 notification service worker
+  sw.js                 offline cache and notification service worker
 ```
 
 ## Data and privacy
@@ -97,22 +103,17 @@ Background push adds a small server-side footprint in Neon Postgres: the browser
 
 Reminders can arrive with the app closed through the standard Web Push protocol: the browser's `PushManager` subscribes, `web-push` on the server signs the payload with VAPID keys, and the browser vendor's push service delivers it. VAPID keys are generated on first use and stored in the `app_settings` table, so there is nothing to configure by hand.
 
-Delivery is driven by `GET /api/push/cron`, which checks every enabled subscription against its own timezone and sends whatever is due. It is idempotent and self-throttled to one run per 50 seconds, so it is safe to ping often.
+Each subscription gets a durable reminder loop built on the [Workflow SDK](https://workflow-sdk.dev). The loop reads the schedule, sleeps until the next reminder is due, sends it, and repeats, so a meal at 13:00 arrives at 13:00 without polling and without an external scheduler. Loops run on the QuickJS runtime with snapshotting, which keeps resume cost flat however long they live. Saving a new schedule wakes the loop so it re-plans immediately, and a loop whose run has died is replaced on the next app open.
 
-Vercel Cron on the Hobby plan only runs once a day, which is too coarse for meal and water reminders, so the endpoint is designed to be driven by an external scheduler. [cron-job.org](https://cron-job.org) is the recommended free option:
+`GET /api/push/cron` is the safety net. It delivers anything already due and restarts a loop whose run has finished or failed. A `vercel.json` cron calls it once a day, and it is idempotent and self-throttled to one run per 50 seconds, so it is also safe to ping from an external scheduler if you want a tighter net. Set `CRON_SECRET` to require `Authorization: Bearer <CRON_SECRET>` (or `?secret=`).
 
-1. Set a `CRON_SECRET` environment variable in the Vercel project (any long random string). Without it the endpoint is public.
-2. Create a free cron-job.org account and add a job for `https://<your-domain>/api/push/cron?secret=<CRON_SECRET>`.
-3. Schedule it every 5 minutes and enable failure notifications.
-
-The 15-minute grace window means an occasional late or skipped tick does not lose a reminder. On a Pro plan you can replace the external scheduler with a `vercel.json` cron using `*/5 * * * *`.
+The 15-minute grace window means an occasional late or skipped tick does not lose a reminder. Queued pushes are kept for an hour (TTL), so a device that is briefly offline still receives the reminder when it reconnects. Use **Send test** in the Reminders card to confirm delivery with the app closed.
 
 ## Known limitations
 
-- **Background reminders need a scheduler.** `/api/push/cron` must be pinged every few minutes (see above); without it only in-app reminders fire. On iOS, web push requires the app to be added to the Home Screen.
+- **Background reminders need the Workflow runtime.** Loops run on Vercel's Workflow infrastructure; on a host without a World configured, only in-app reminders fire. On iOS, web push requires the app to be added to the Home Screen.
 - **Photos share the ~5 MB localStorage budget.** A few dozen photos will fill it; the app warns you when writes fail.
 - **No export or backup.** Clearing browser data loses your history.
-- **Light theme only.**
 - **No tests or CI.**
 
 ## Roadmap
@@ -120,5 +121,4 @@ The 15-minute grace window means an occasional late or skipped tick does not los
 1. Export / import a JSON backup, and move photos to IndexedDB.
 2. Optional account + Postgres sync (Neon + Drizzle) with local-first fallback.
 3. Dark theme and a proper 192/512 maskable icon set.
-4. Offline caching in the service worker (or Serwist) so the app opens without a network.
-5. Unit and component tests for the nutrition math and storage helpers.
+4. Unit and component tests for the nutrition math and storage helpers.
