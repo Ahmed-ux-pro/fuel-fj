@@ -57,8 +57,8 @@ export function RemindersCard({
           {reminders.enabled ? <Bell className="size-5" aria-hidden="true" /> : <BellOff className="size-5" aria-hidden="true" />}
         </span>
         <span className="flex flex-1 flex-col">
-          <span className="font-medium text-foreground">Daily notifications</span>
-          <span className="text-sm text-muted-foreground">Meals and water</span>
+          <span className="font-medium text-foreground">Notifications</span>
+          <span className="text-sm text-muted-foreground">Meals, water, and monthly check-ins</span>
         </span>
         <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', reminders.enabled ? 'bg-primary' : 'bg-input')}>
           <span
