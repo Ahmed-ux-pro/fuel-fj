@@ -4,6 +4,7 @@ import { useId, useState, useSyncExternalStore } from 'react'
 import { Bell, BellOff, CalendarClock } from 'lucide-react'
 import type { MealId } from '@/lib/nutrition'
 import { notificationPermission, requestNotifications, showReminder, type Permission } from '@/lib/reminders'
+import type { PushStatus } from '@/lib/push'
 import { MEASURE_EVERY_DAYS, type ReminderSettings } from '@/lib/storage'
 import { Segmented } from '@/components/fitness/controls'
 import { cn } from '@/lib/utils'
@@ -16,16 +17,23 @@ export function RemindersCard({
   reminders,
   onChange,
   daysSinceMeasured,
+  pushStatus,
+  onEnablePush,
+  onDisablePush,
 }: {
   reminders: ReminderSettings
   onChange: (next: ReminderSettings) => void
   daysSinceMeasured: number
+  pushStatus: PushStatus
+  onEnablePush: () => Promise<PushStatus>
+  onDisablePush: () => Promise<void>
 }) {
   const initialPermission = useSyncExternalStore<Permission>(subscribe, notificationPermission, () => 'default')
   const [permission, setPermission] = useState<Permission | null>(null)
   const perm = permission ?? initialPermission
   const set = <K extends keyof ReminderSettings>(key: K, value: ReminderSettings[K]) => onChange({ ...reminders, [key]: value })
   const nextIn = Math.max(0, MEASURE_EVERY_DAYS - daysSinceMeasured)
+  const backgroundOn = pushStatus === 'on' && reminders.enabled
 
   async function toggle() {
     if (reminders.enabled) return set('enabled', false)
@@ -33,6 +41,7 @@ export function RemindersCard({
     setPermission(result)
     if (result === 'granted') {
       onChange({ ...reminders, enabled: true })
+      await onEnablePush()
       showReminder('Reminders are on', 'You will get meal, water and monthly check-in reminders.', 'fuel-test')
     }
   }
@@ -80,6 +89,44 @@ export function RemindersCard({
           This browser can&apos;t show notifications. On iPhone, add Fuel to your Home Screen first.
         </p>
       )}
+
+      <div className="flex items-start gap-3 rounded-2xl bg-secondary p-3">
+        <Bell className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
+        <div className="flex flex-1 flex-col gap-1">
+          <p className="text-sm font-medium text-foreground">
+            {backgroundOn ? 'Background reminders on' : 'Background reminders'}
+          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {backgroundOn
+              ? 'Fuel notifies you even when the app is closed.'
+              : pushStatus === 'blocked'
+                ? 'Needs notification permission.'
+                : pushStatus === 'unsupported'
+                  ? 'On iPhone, add Fuel to your Home Screen to get reminders while it is closed.'
+                  : 'Get meal and water reminders while Fuel is closed.'}
+          </p>
+          {backgroundOn ? (
+            <button
+              type="button"
+              onClick={() => void onDisablePush()}
+              className="self-start text-sm font-medium text-accent underline-offset-4 hover:underline"
+            >
+              Turn off
+            </button>
+          ) : pushStatus === 'off' || pushStatus === 'on' ? (
+            <button
+              type="button"
+              onClick={async () => {
+                const status = await onEnablePush()
+                if (status === 'on' && !reminders.enabled) onChange({ ...reminders, enabled: true })
+              }}
+              className="self-start text-sm font-medium text-accent underline-offset-4 hover:underline"
+            >
+              Turn on
+            </button>
+          ) : null}
+        </div>
+      </div>
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium text-foreground">Meal times</legend>

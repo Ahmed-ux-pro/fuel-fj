@@ -31,6 +31,8 @@ import {
   type ReminderSettings,
 } from '@/lib/storage'
 import { dueReminders, fireDue, registerWorker } from '@/lib/reminders'
+import { disablePush, enablePush, pushStatus, syncPush, type PushStatus } from '@/lib/push'
+import type { PushSchedule } from '@/lib/push-types'
 import { BottomNav, type Tab } from './bottom-nav'
 import { TodayScreen } from './today-screen'
 import { MealsScreen } from './meals-screen'
@@ -105,6 +107,7 @@ export function FuelApp() {
   const [now, setNow] = useState(() => new Date())
   const [sheetSlot, setSheetSlot] = useState<MealId | null>(null)
   const [storageFull, setStorageFull] = useState(false)
+  const [push, setPush] = useState<PushStatus>('off')
 
   useEffect(() => {
     const storedReminders = readJSON<Partial<ReminderSettings>>(KEYS.reminders, {})
@@ -119,6 +122,9 @@ export function FuelApp() {
     const requested = new URLSearchParams(window.location.search).get('tab') as Tab | null
     if (requested && TABS.includes(requested)) setTab(requested)
     registerWorker()
+      .then(() => pushStatus())
+      .then(setPush)
+      .catch(() => {})
     setHydrated(true)
   }, [])
 
@@ -164,6 +170,29 @@ export function FuelApp() {
     ? Math.max(0, Math.floor((now.getTime() - measuredTime) / DAY_MS))
     : 0
   const measurementDue = daysSinceMeasured >= MEASURE_EVERY_DAYS
+  const measureDueAt = Number.isFinite(measuredTime)
+    ? dateKey(new Date(measuredTime + MEASURE_EVERY_DAYS * DAY_MS))
+    : todayKey
+
+  const schedule = useMemo<PushSchedule>(
+    () => ({
+      enabled: reminders.enabled,
+      mealTimes: reminders.mealTimes,
+      water: reminders.water,
+      waterEveryMin: reminders.waterEveryMin,
+      waterFrom: reminders.waterFrom,
+      waterTo: reminders.waterTo,
+      measureDueAt,
+      meals: meals.map((meal) => ({ id: meal.id, name: meal.name, kcal: meal.kcal, protein: meal.protein })),
+      waterTargetMl: target?.waterMl ?? 0,
+      muted: {
+        date: todayKey,
+        meals: (Object.keys(todayLog.eaten) as MealId[]).filter((id) => todayLog.eaten[id]),
+        water: !!target && todayLog.waterMl >= target.waterMl,
+      },
+    }),
+    [reminders, meals, target, todayKey, todayLog.eaten, todayLog.waterMl, measureDueAt],
+  )
 
   const latest = useRef({ reminders, meals, waterMl: todayLog.waterMl, waterTargetMl: target?.waterMl ?? 0, measurementDue })
   latest.current = { reminders, meals, waterMl: todayLog.waterMl, waterTargetMl: target?.waterMl ?? 0, measurementDue }
@@ -179,6 +208,12 @@ export function FuelApp() {
     const id = window.setInterval(tick, 30_000)
     return () => window.clearInterval(id)
   }, [hydrated])
+
+  useEffect(() => {
+    if (!hydrated || push !== 'on') return
+    const id = window.setTimeout(() => void syncPush(schedule), 1200)
+    return () => window.clearTimeout(id)
+  }, [hydrated, push, schedule])
 
   const update: UpdateProfile = useCallback((key, value) => {
     setProfile((prev) => ({ ...prev, [key]: value }))
@@ -208,6 +243,17 @@ export function FuelApp() {
   const openSheet = useCallback((slot?: MealId) => setSheetSlot(slot ?? guessSlot(reminders.mealTimes)), [reminders.mealTimes])
   const closeSheet = useCallback(() => setSheetSlot(null), [])
 
+  const enableBackground = useCallback(async () => {
+    const next = await enablePush({ ...schedule, enabled: true })
+    setPush(next)
+    return next
+  }, [schedule])
+
+  const disableBackground = useCallback(async () => {
+    await disablePush()
+    setPush('off')
+  }, [])
+
   function changeTab(next: Tab) {
     setTab(next)
     window.scrollTo({ top: 0 })
@@ -234,6 +280,9 @@ export function FuelApp() {
             reminders={reminders}
             onRemindersChange={setReminders}
             daysSinceMeasured={daysSinceMeasured}
+            pushStatus={push}
+            onEnablePush={enableBackground}
+            onDisablePush={disableBackground}
           />
         ) : tab === 'today' ? (
           <TodayScreen

@@ -4,6 +4,7 @@ import { ACTIVITY_LEVELS, CM_PER_IN, GOALS, LB_PER_KG, type ActivityLevel, type 
 import { NumberField, Segmented } from '@/components/fitness/controls'
 import { WeatherField } from '@/components/fitness/weather-field'
 import type { DayLogs, ReminderSettings } from '@/lib/storage'
+import type { PushStatus } from '@/lib/push'
 import type { Num, ProfileState, UpdateProfile } from './fuel-app'
 import { HistoryCalendar } from './history-calendar'
 import { RemindersCard } from './reminders-card'
@@ -20,6 +21,9 @@ export function ProfileScreen({
   reminders,
   onRemindersChange,
   daysSinceMeasured,
+  pushStatus,
+  onEnablePush,
+  onDisablePush,
 }: {
   profile: ProfileState
   update: UpdateProfile
@@ -30,6 +34,9 @@ export function ProfileScreen({
   reminders: ReminderSettings
   onRemindersChange: (next: ReminderSettings) => void
   daysSinceMeasured: number
+  pushStatus: PushStatus
+  onEnablePush: () => Promise<PushStatus>
+  onDisablePush: () => Promise<void>
 }) {
   const { units, weightKg, heightCm } = profile
   const weightDisplay: Num = weightKg === '' ? '' : units === 'metric' ? weightKg : round1(weightKg * LB_PER_KG)
@@ -148,7 +155,14 @@ export function ProfileScreen({
         />
       </Card>
 
-      <RemindersCard reminders={reminders} onChange={onRemindersChange} daysSinceMeasured={daysSinceMeasured} />
+      <RemindersCard
+        reminders={reminders}
+        onChange={onRemindersChange}
+        daysSinceMeasured={daysSinceMeasured}
+        pushStatus={pushStatus}
+        onEnablePush={onEnablePush}
+        onDisablePush={onDisablePush}
+      />
 
       {onDone && (
         <button
