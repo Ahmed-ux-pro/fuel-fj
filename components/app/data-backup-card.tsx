@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { CloudUpload } from 'lucide-react'
-import { createDataBackup } from '@/lib/storage'
+import { CloudDownload, CloudUpload } from 'lucide-react'
+import { createDataBackup, restoreDataBackup } from '@/lib/storage'
 
 const DEVICE_KEY = 'fuel:server-backup-key'
 
@@ -19,6 +19,7 @@ function getDeviceKey() {
 export function DataBackupCard() {
   const [status, setStatus] = useState('')
   const [saving, setSaving] = useState(false)
+  const [restoring, setRestoring] = useState(false)
 
   async function uploadBackup() {
     setSaving(true)
@@ -38,23 +39,54 @@ export function DataBackupCard() {
     }
   }
 
+  async function restoreBackup() {
+    if (!window.confirm('Restore the server backup? This will replace the progress currently stored in this browser.')) return
+
+    setRestoring(true)
+    setStatus('')
+    try {
+      const response = await fetch('/api/progress/backup', {
+        headers: { 'x-backup-device-key': getDeviceKey() },
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'The server could not load your backup.')
+      restoreDataBackup(result.backup)
+      window.location.reload()
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not restore your progress. Check your connection and try again.')
+    } finally {
+      setRestoring(false)
+    }
+  }
+
   return (
     <section aria-labelledby="backup-heading" className="flex flex-col gap-4 rounded-3xl bg-card p-5 ring-1 ring-border">
       <div className="flex flex-col gap-1">
         <h2 id="backup-heading" className="text-sm font-medium text-foreground">Your progress</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Upload your profile and history to a server backup linked to this browser.
+          Back up this browser&apos;s profile and history to the server, or restore its most recent backup.
         </p>
       </div>
-      <button
-        type="button"
-        onClick={() => void uploadBackup()}
-        disabled={saving}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
-      >
-        <CloudUpload className="size-4" aria-hidden="true" />
-        {saving ? 'Uploading…' : 'Upload progress'}
-      </button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <button
+          type="button"
+          onClick={() => void uploadBackup()}
+          disabled={saving || restoring}
+          className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+        >
+          <CloudUpload className="size-4" aria-hidden="true" />
+          {saving ? 'Uploading…' : 'Upload progress'}
+        </button>
+        <button
+          type="button"
+          onClick={() => void restoreBackup()}
+          disabled={saving || restoring}
+          className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-secondary px-4 text-sm font-medium text-secondary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+        >
+          <CloudDownload className="size-4" aria-hidden="true" />
+          {restoring ? 'Restoring…' : 'Restore backup'}
+        </button>
+      </div>
       <p role="status" aria-live="polite" className="min-h-5 text-sm leading-relaxed text-muted-foreground">
         {status}
       </p>
