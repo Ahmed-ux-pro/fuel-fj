@@ -108,7 +108,7 @@ export function calculatePlan(input: ProfileInput): Plan {
       baseMl: Math.round(baseMl),
       exerciseMl: Math.round(exerciseMl),
       weatherMl,
-      glasses: Math.round(totalMl / 250),
+      glasses: Math.ceil(totalMl / 250),
     },
   }
 }

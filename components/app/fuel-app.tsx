@@ -159,7 +159,10 @@ export function FuelApp() {
 
   const todayLog = days[todayKey] ?? EMPTY_DAY
   const totals = dayTotals({ ...todayLog, target })
-  const daysSinceMeasured = measuredAt ? Math.floor((now.getTime() - new Date(measuredAt).getTime()) / DAY_MS) : 0
+  const measuredTime = measuredAt ? new Date(measuredAt).getTime() : Number.NaN
+  const daysSinceMeasured = Number.isFinite(measuredTime)
+    ? Math.max(0, Math.floor((now.getTime() - measuredTime) / DAY_MS))
+    : 0
   const measurementDue = daysSinceMeasured >= MEASURE_EVERY_DAYS
 
   const latest = useRef({ reminders, meals, waterMl: todayLog.waterMl, waterTargetMl: target?.waterMl ?? 0, measurementDue })
@@ -169,7 +172,7 @@ export function FuelApp() {
     if (!hydrated) return
     const tick = () => {
       const current = new Date()
-      setNow(current)
+      setNow((prev) => (dateKey(prev) === dateKey(current) ? prev : current))
       fireDue(dueReminders({ now: current, ...latest.current }))
     }
     tick()
