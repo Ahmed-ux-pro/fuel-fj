@@ -37,6 +37,8 @@ export function TodayScreen({
   onNavigate: (tab: Tab) => void
   measurementDue: boolean
 }) {
+  const customBySlot = new Map(custom.map((meal) => [meal.slot, meal]))
+
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-3">
@@ -96,26 +98,34 @@ export function TodayScreen({
         </div>
         <ul className="flex flex-col gap-2">
           {meals.map((meal) => {
-            const done = !!eaten[meal.id]
+            const logged = customBySlot.get(meal.id)
+            const done = !!eaten[meal.id] || !!logged
             return (
               <li key={meal.id}>
                 <button
                   type="button"
-                  onClick={() => onToggleMeal(meal.id)}
+                  onClick={() => logged ? onAddMeal(meal.id) : onToggleMeal(meal.id)}
                   aria-pressed={done}
+                  aria-label={logged ? `Replace your ${meal.name.toLowerCase()} meal` : done ? `Undo ${meal.name} as eaten` : `Mark ${meal.name} as eaten`}
                   className={cn(
                     'flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors active:scale-[0.99]',
                     done ? 'bg-secondary' : 'hover:bg-secondary/60',
                   )}
                 >
-                  <span className="relative size-12 shrink-0 overflow-hidden rounded-xl">
-                    <Image src={meal.image || '/placeholder.svg'} alt="" fill sizes="48px" className="object-cover" />
-                  </span>
-                  <span className="flex flex-1 flex-col">
-                    <span className={cn('font-medium text-foreground', done && 'line-through decoration-muted-foreground')}>
-                      {meal.name}
+                  {logged ? (
+                    <CustomThumb meal={logged} size="size-12" />
+                  ) : (
+                    <span className="relative size-12 shrink-0 overflow-hidden rounded-xl">
+                      <Image src={meal.image || '/placeholder.svg'} alt="" fill sizes="48px" className="object-cover" />
                     </span>
-                    <span className="font-mono text-xs text-muted-foreground">{`${meal.kcal} kcal · ${meal.protein}g protein`}</span>
+                  )}
+                  <span className="flex flex-1 flex-col">
+                    <span className={cn('font-medium text-foreground', done && !logged && 'line-through decoration-muted-foreground')}>
+                      {logged ? logged.name : meal.name}
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {`${logged ? logged.kcal : meal.kcal} kcal · ${logged ? logged.protein : meal.protein}g protein${logged ? ' · your meal' : ''}`}
+                    </span>
                   </span>
                   <span
                     className={cn(
@@ -126,23 +136,11 @@ export function TodayScreen({
                   >
                     {done && <Check className="size-4" />}
                   </span>
-                  <span className="sr-only">{done ? 'Eaten' : 'Mark as eaten'}</span>
+                  <span className="sr-only">{logged ? 'Your meal replaces the suggestion' : done ? 'Eaten' : 'Mark as eaten'}</span>
                 </button>
               </li>
             )
           })}
-          {custom.map((m) => (
-            <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-secondary p-2">
-              <CustomThumb meal={m} size="size-12" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-medium text-foreground">{m.name}</span>
-                <span className="font-mono text-xs text-muted-foreground">{`${m.kcal} kcal · ${m.protein}g protein`}</span>
-              </span>
-              <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
-                <Check className="size-4" />
-              </span>
-            </li>
-          ))}
         </ul>
         <button
           type="button"

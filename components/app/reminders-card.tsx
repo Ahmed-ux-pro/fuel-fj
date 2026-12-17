@@ -3,7 +3,7 @@
 import { useId, useState, useSyncExternalStore } from 'react'
 import { Bell, BellOff, CalendarClock } from 'lucide-react'
 import type { MealId } from '@/lib/nutrition'
-import { notificationPermission, requestNotifications, showReminder, type Permission } from '@/lib/reminders'
+import { notificationPermission, type Permission } from '@/lib/reminders'
 import type { PushStatus } from '@/lib/push'
 import { MEASURE_EVERY_DAYS, type ReminderSettings } from '@/lib/storage'
 import { Segmented } from '@/components/fitness/controls'
@@ -37,6 +37,7 @@ export function RemindersCard({
   const set = <K extends keyof ReminderSettings>(key: K, value: ReminderSettings[K]) => onChange({ ...reminders, [key]: value })
   const nextIn = Math.max(0, MEASURE_EVERY_DAYS - daysSinceMeasured)
   const backgroundOn = pushStatus === 'on' && reminders.enabled
+  const [pushError, setPushError] = useState('')
 
   async function sendTest() {
     setTestState('sending')
@@ -45,23 +46,20 @@ export function RemindersCard({
     window.setTimeout(() => setTestState('idle'), 4000)
   }
 
-  async function turnOn() {
-    const result = await requestNotifications()
-    setPermission(result)
-    if (result !== 'granted') return
-
-    onChange({ ...reminders, enabled: true })
-    await onEnablePush()
-    showReminder('Reminders are on', 'You will get meal, water and monthly check-in reminders.', 'fuel-test')
-  }
-
   async function toggle() {
-    if (reminders.enabled) {
+    setPushError('')
+    if (backgroundOn) {
       onChange({ ...reminders, enabled: false })
       await onDisablePush()
       return
     }
-    await turnOn()
+    const result = await onEnablePush()
+    setPermission(result === 'blocked' ? 'denied' : result === 'unsupported' ? 'unsupported' : 'granted')
+    if (result !== 'on') {
+      setPushError('Push notifications could not be enabled. Check notification permission and try again.')
+      return
+    }
+    onChange({ ...reminders, enabled: true })
   }
 
   return (
@@ -73,7 +71,7 @@ export function RemindersCard({
       <button
         type="button"
         role="switch"
-        aria-checked={reminders.enabled}
+        aria-checked={backgroundOn}
         onClick={toggle}
         disabled={perm === 'unsupported'}
         className="flex items-center gap-3 text-left disabled:opacity-60"
@@ -81,16 +79,16 @@ export function RemindersCard({
         <span
           className={cn(
             'flex size-10 shrink-0 items-center justify-center rounded-full',
-            reminders.enabled ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground',
+            backgroundOn ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground',
           )}
         >
           {reminders.enabled ? <Bell className="size-5" aria-hidden="true" /> : <BellOff className="size-5" aria-hidden="true" />}
         </span>
         <span className="flex flex-1 flex-col">
-          <span className="font-medium text-foreground">Daily notifications</span>
-          <span className="text-sm text-muted-foreground">Meals and water</span>
+          <span className="font-medium text-foreground">Push notifications</span>
+          <span className="text-sm text-muted-foreground">Daily meals, water and monthly check-in reminders</span>
         </span>
-        <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', reminders.enabled ? 'bg-primary' : 'bg-input')}>
+        <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', backgroundOn ? 'bg-primary' : 'bg-input')}>
           <span
             className={cn('absolute top-1 size-5 rounded-full bg-card transition-all', reminders.enabled ? 'left-6' : 'left-1')}
             aria-hidden="true"
@@ -112,53 +110,37 @@ export function RemindersCard({
         <Bell className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
         <div className="flex flex-1 flex-col gap-1">
           <p className="text-sm font-medium text-foreground">
-            {backgroundOn ? 'Background reminders on' : 'Background reminders'}
+            {backgroundOn ? 'Push delivery active' : 'Push delivery'}
           </p>
           <p className="text-sm leading-relaxed text-muted-foreground">
             {backgroundOn
-              ? 'Fuel notifies you even when the app is closed.'
+              ? 'Notifications arrive even when Fuel is closed.'
               : pushStatus === 'blocked'
                 ? 'Needs notification permission.'
                 : pushStatus === 'unsupported'
                   ? 'On iPhone, add Fuel to your Home Screen to get reminders while it is closed.'
-                  : 'Get meal and water reminders while Fuel is closed.'}
+                  : 'Get meal, water and monthly check-in notifications while Fuel is closed.'}
           </p>
           <span role="status" aria-live="polite" className="sr-only">
             {testState === 'sent' ? 'Test notification sent.' : testState === 'failed' ? 'Test notification failed.' : ''}
           </span>
-          {backgroundOn ? (
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => void sendTest()}
-                disabled={testState === 'sending'}
-                className="text-sm font-medium text-accent underline-offset-4 hover:underline disabled:opacity-60"
-              >
-                {testState === 'sending'
-                  ? 'Sending…'
-                  : testState === 'sent'
-                    ? 'Sent'
-                    : testState === 'failed'
-                      ? 'Try again'
-                      : 'Send test'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void toggle()}
-                className="text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
-              >
-                Turn off
-              </button>
-            </div>
-          ) : perm !== 'denied' && (pushStatus === 'off' || pushStatus === 'on') ? (
+          {pushError && <p role="alert" className="text-sm text-destructive">{pushError}</p>}
+          {backgroundOn && (
             <button
               type="button"
-              onClick={() => void turnOn()}
-              className="self-start text-sm font-medium text-accent underline-offset-4 hover:underline"
+              onClick={() => void sendTest()}
+              disabled={testState === 'sending'}
+              className="self-start text-sm font-medium text-accent underline-offset-4 hover:underline disabled:opacity-60"
             >
-              Turn on
+              {testState === 'sending'
+                ? 'Sending…'
+                : testState === 'sent'
+                  ? 'Sent'
+                  : testState === 'failed'
+                    ? 'Try again'
+                    : 'Send test'}
             </button>
-          ) : null}
+          )}
         </div>
       </div>
 
@@ -210,7 +192,7 @@ export function RemindersCard({
         <CalendarClock className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
         <p className="text-sm leading-relaxed text-foreground">
           <span className="font-medium">Monthly check-in</span>
-          {` — a separate reminder to update your weight, height and age every ${MEASURE_EVERY_DAYS} days. `}
+          {` — included when Push notifications are on, to update your weight, height and age every ${MEASURE_EVERY_DAYS} days. `}
           <span className="text-muted-foreground">{nextIn === 0 ? 'Due now.' : `Next in ${nextIn} day${nextIn === 1 ? '' : 's'}.`}</span>
         </p>
       </div>

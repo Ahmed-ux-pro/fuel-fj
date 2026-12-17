@@ -247,7 +247,7 @@ export function FuelApp() {
       updateToday((d) => ({
         ...d,
         eaten: { ...d.eaten, [meal.slot]: true },
-        custom: [...d.custom, meal],
+        custom: [...d.custom.filter((existing) => existing.slot !== meal.slot), meal],
       }))
       setSheetSlot(null)
     },

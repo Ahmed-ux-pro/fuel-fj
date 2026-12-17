@@ -58,7 +58,7 @@ export function ProfileScreen({
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Profile</h1>
         <p className="leading-relaxed text-muted-foreground text-pretty">
-          Your history and settings are saved on this phone.
+          Your progress is stored on this device. Upload a backup to save it on the server.
         </p>
       </header>
 
