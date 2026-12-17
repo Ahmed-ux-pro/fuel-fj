@@ -7,7 +7,7 @@ export type Tab = 'today' | 'meals' | 'profile' | 'science'
 
 const ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'today', label: 'Today', icon: House },
-  { id: 'meals', label: 'Meals', icon: UtensilsCrossed },
+  { id: 'meals', label: 'Fuel', icon: UtensilsCrossed },
   { id: 'profile', label: 'Profile', icon: UserRound },
   { id: 'science', label: 'How', icon: FlaskConical },
 ]

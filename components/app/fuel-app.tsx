@@ -244,13 +244,24 @@ export function FuelApp() {
   const setWater = useCallback((ml: number) => updateToday((d) => ({ ...d, waterMl: Math.max(0, ml) })), [updateToday])
   const addCustom = useCallback(
     (meal: CustomMeal) => {
-      updateToday((d) => ({ ...d, custom: [...d.custom, meal] }))
+      updateToday((d) => ({
+        ...d,
+        eaten: { ...d.eaten, [meal.slot]: true },
+        custom: [...d.custom, meal],
+      }))
       setSheetSlot(null)
     },
     [updateToday],
   )
   const removeCustom = useCallback(
-    (id: string) => updateToday((d) => ({ ...d, custom: d.custom.filter((m) => m.id !== id) })),
+    (id: string) => updateToday((d) => {
+      const removed = d.custom.find((meal) => meal.id === id)
+      const custom = d.custom.filter((meal) => meal.id !== id)
+      const eaten = removed && !custom.some((meal) => meal.slot === removed.slot)
+        ? { ...d.eaten, [removed.slot]: false }
+        : d.eaten
+      return { ...d, eaten, custom }
+    }),
     [updateToday],
   )
   const openSheet = useCallback((slot?: MealId) => setSheetSlot(slot ?? guessSlot(reminders.mealTimes)), [reminders.mealTimes])
@@ -330,6 +341,9 @@ export function FuelApp() {
             onToggleMeal={toggleMeal}
             onAddMeal={openSheet}
             onRemoveCustom={removeCustom}
+            water={plan.water}
+            waterMl={todayLog.waterMl}
+            onWaterChange={setWater}
           />
         ) : (
           <ScienceScreen plan={plan} profile={profile} />

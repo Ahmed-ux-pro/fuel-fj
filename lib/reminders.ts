@@ -55,6 +55,8 @@ export function dueReminders({ now, reminders, meals, waterMl, waterTargetMl, me
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const due: Due[] = []
 
+  if (!reminders.enabled) return due
+
   if (measurementDue) {
     due.push({
       key: `${today}:measure`,
@@ -63,8 +65,6 @@ export function dueReminders({ now, reminders, meals, waterMl, waterTargetMl, me
       url: '/?tab=profile',
     })
   }
-
-  if (!reminders.enabled) return due
 
   for (const meal of meals) {
     const at = toMinutes(reminders.mealTimes[meal.id])

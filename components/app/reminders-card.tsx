@@ -45,15 +45,23 @@ export function RemindersCard({
     window.setTimeout(() => setTestState('idle'), 4000)
   }
 
-  async function toggle() {
-    if (reminders.enabled) return set('enabled', false)
+  async function turnOn() {
     const result = await requestNotifications()
     setPermission(result)
-    if (result === 'granted') {
-      onChange({ ...reminders, enabled: true })
-      await onEnablePush()
-      showReminder('Reminders are on', 'You will get meal, water and monthly check-in reminders.', 'fuel-test')
+    if (result !== 'granted') return
+
+    onChange({ ...reminders, enabled: true })
+    await onEnablePush()
+    showReminder('Reminders are on', 'You will get meal, water and monthly check-in reminders.', 'fuel-test')
+  }
+
+  async function toggle() {
+    if (reminders.enabled) {
+      onChange({ ...reminders, enabled: false })
+      await onDisablePush()
+      return
     }
+    await turnOn()
   }
 
   return (
@@ -91,7 +99,7 @@ export function RemindersCard({
       </button>
       {perm === 'denied' && (
         <p role="alert" className="rounded-2xl bg-secondary p-3 text-sm leading-relaxed text-foreground">
-          Notifications are blocked. Allow them for this app in your phone&apos;s settings, then try again.
+          Notifications are blocked. Allow them for Fuel in your browser or device settings, then try again.
         </p>
       )}
       {perm === 'unsupported' && (
@@ -136,19 +144,16 @@ export function RemindersCard({
               </button>
               <button
                 type="button"
-                onClick={() => void onDisablePush()}
+                onClick={() => void toggle()}
                 className="text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
               >
                 Turn off
               </button>
             </div>
-          ) : pushStatus === 'off' || pushStatus === 'on' ? (
+          ) : perm !== 'denied' && (pushStatus === 'off' || pushStatus === 'on') ? (
             <button
               type="button"
-              onClick={async () => {
-                const status = await onEnablePush()
-                if (status === 'on' && !reminders.enabled) onChange({ ...reminders, enabled: true })
-              }}
+              onClick={() => void turnOn()}
               className="self-start text-sm font-medium text-accent underline-offset-4 hover:underline"
             >
               Turn on
