@@ -1,10 +1,11 @@
 'use client'
 
 import { useId, useState, useSyncExternalStore } from 'react'
-import { Bell, BellOff, CalendarClock } from 'lucide-react'
+import { Bell, BellOff } from 'lucide-react'
 import type { MealId } from '@/lib/nutrition'
-import { notificationPermission, requestNotifications, showReminder, type Permission } from '@/lib/reminders'
-import { MEASURE_EVERY_DAYS, type ReminderSettings } from '@/lib/storage'
+import { notificationPermission, type Permission } from '@/lib/reminders'
+import type { PushStatus } from '@/lib/push'
+import type { ReminderSettings } from '@/lib/storage'
 import { Segmented } from '@/components/fitness/controls'
 import { cn } from '@/lib/utils'
 
@@ -15,26 +16,37 @@ const subscribe = () => () => {}
 export function RemindersCard({
   reminders,
   onChange,
-  daysSinceMeasured,
+  pushStatus,
+  onEnablePush,
+  onDisablePush,
 }: {
   reminders: ReminderSettings
   onChange: (next: ReminderSettings) => void
-  daysSinceMeasured: number
+  pushStatus: PushStatus
+  onEnablePush: () => Promise<PushStatus>
+  onDisablePush: () => Promise<void>
 }) {
   const initialPermission = useSyncExternalStore<Permission>(subscribe, notificationPermission, () => 'default')
   const [permission, setPermission] = useState<Permission | null>(null)
   const perm = permission ?? initialPermission
   const set = <K extends keyof ReminderSettings>(key: K, value: ReminderSettings[K]) => onChange({ ...reminders, [key]: value })
-  const nextIn = Math.max(0, MEASURE_EVERY_DAYS - daysSinceMeasured)
+  const backgroundOn = pushStatus === 'on' && reminders.enabled
+  const [pushError, setPushError] = useState('')
 
   async function toggle() {
-    if (reminders.enabled) return set('enabled', false)
-    const result = await requestNotifications()
-    setPermission(result)
-    if (result === 'granted') {
-      onChange({ ...reminders, enabled: true })
-      showReminder('Reminders are on', 'You will get meal, water and monthly check-in reminders.', 'fuel-test')
+    setPushError('')
+    if (backgroundOn) {
+      onChange({ ...reminders, enabled: false })
+      await onDisablePush()
+      return
     }
+    const result = await onEnablePush()
+    setPermission(result === 'blocked' ? 'denied' : result === 'unsupported' ? 'unsupported' : 'granted')
+    if (result !== 'on') {
+      setPushError('Push notifications could not be enabled. Check notification permission and try again.')
+      return
+    }
+    onChange({ ...reminders, enabled: true })
   }
 
   return (
@@ -46,7 +58,7 @@ export function RemindersCard({
       <button
         type="button"
         role="switch"
-        aria-checked={reminders.enabled}
+        aria-checked={backgroundOn}
         onClick={toggle}
         disabled={perm === 'unsupported'}
         className="flex items-center gap-3 text-left disabled:opacity-60"
@@ -54,25 +66,25 @@ export function RemindersCard({
         <span
           className={cn(
             'flex size-10 shrink-0 items-center justify-center rounded-full',
-            reminders.enabled ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground',
+            backgroundOn ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground',
           )}
         >
-          {reminders.enabled ? <Bell className="size-5" aria-hidden="true" /> : <BellOff className="size-5" aria-hidden="true" />}
+          {backgroundOn ? <Bell className="size-5" aria-hidden="true" /> : <BellOff className="size-5" aria-hidden="true" />}
         </span>
         <span className="flex flex-1 flex-col">
-          <span className="font-medium text-foreground">Daily notifications</span>
-          <span className="text-sm text-muted-foreground">Meals and water</span>
+          <span className="font-medium text-foreground">Notifications</span>
+          <span className="text-sm text-muted-foreground">Meals, water, and monthly check-ins</span>
         </span>
-        <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', reminders.enabled ? 'bg-primary' : 'bg-input')}>
+        <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', backgroundOn ? 'bg-primary' : 'bg-input')}>
           <span
-            className={cn('absolute top-1 size-5 rounded-full bg-card transition-all', reminders.enabled ? 'left-6' : 'left-1')}
+            className={cn('absolute top-1 size-5 rounded-full bg-card transition-all', backgroundOn ? 'left-6' : 'left-1')}
             aria-hidden="true"
           />
         </span>
       </button>
       {perm === 'denied' && (
         <p role="alert" className="rounded-2xl bg-secondary p-3 text-sm leading-relaxed text-foreground">
-          Notifications are blocked. Allow them for this app in your phone&apos;s settings, then try again.
+          Notifications are blocked. Allow them for Fuel in your browser or device settings, then try again.
         </p>
       )}
       {perm === 'unsupported' && (
@@ -80,6 +92,8 @@ export function RemindersCard({
           This browser can&apos;t show notifications. On iPhone, add Fuel to your Home Screen first.
         </p>
       )}
+
+      {pushError && <p role="alert" className="text-sm text-destructive">{pushError}</p>}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium text-foreground">Meal times</legend>
@@ -125,14 +139,6 @@ export function RemindersCard({
         </div>
       </fieldset>
 
-      <div className="flex items-start gap-3 rounded-2xl bg-secondary p-3">
-        <CalendarClock className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
-        <p className="text-sm leading-relaxed text-foreground">
-          <span className="font-medium">Monthly check-in</span>
-          {` — a separate reminder to update your weight, height and age every ${MEASURE_EVERY_DAYS} days. `}
-          <span className="text-muted-foreground">{nextIn === 0 ? 'Due now.' : `Next in ${nextIn} day${nextIn === 1 ? '' : 's'}.`}</span>
-        </p>
-      </div>
     </section>
   )
 }

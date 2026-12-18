@@ -8,11 +8,11 @@ export const ACTIVITY_LEVELS: Record<
   ActivityLevel,
   { label: string; description: string; multiplier: number; proteinPerKg: number }
 > = {
-  sedentary: { label: 'Sedentary', description: 'Desk job, little exercise', multiplier: 1.2, proteinPerKg: 1.2 },
-  light: { label: 'Light', description: 'Exercise 1–3 days / week', multiplier: 1.375, proteinPerKg: 1.4 },
-  moderate: { label: 'Moderate', description: 'Exercise 3–5 days / week', multiplier: 1.55, proteinPerKg: 1.6 },
-  active: { label: 'Very active', description: 'Hard training 6–7 days / week', multiplier: 1.725, proteinPerKg: 1.8 },
-  athlete: { label: 'Athlete', description: 'Twice a day or physical job', multiplier: 1.9, proteinPerKg: 2.0 },
+  sedentary: { label: 'Sedentary', description: 'Mostly seated outside logged workouts', multiplier: 1.2, proteinPerKg: 1.2 },
+  light: { label: 'Light', description: 'Light daily movement outside logged workouts', multiplier: 1.375, proteinPerKg: 1.4 },
+  moderate: { label: 'Moderate', description: 'Moderate daily movement outside logged workouts', multiplier: 1.55, proteinPerKg: 1.6 },
+  active: { label: 'Very active', description: 'Active day outside logged workouts', multiplier: 1.725, proteinPerKg: 1.8 },
+  athlete: { label: 'Athlete', description: 'Physically demanding day outside logged workouts', multiplier: 1.9, proteinPerKg: 2.0 },
 }
 
 export const GOALS: Record<Goal, { label: string; calorieDelta: number }> = {
@@ -45,6 +45,9 @@ export interface ProfileInput {
   activity: ActivityLevel
   goal: Goal
   exerciseMinutes: number
+  exerciseIntensityFactor?: number
+  workoutFuelKcal?: number
+  supplementFuelKcal?: number
   climate: Climate
   humid: boolean
 }
@@ -52,6 +55,8 @@ export interface ProfileInput {
 export interface Plan {
   bmr: number
   maintenance: number
+  baselineTarget: number
+  workoutCreditKcal: number
   target: number
   protein: { grams: number; kcal: number; pct: number }
   carbs: { grams: number; kcal: number; pct: number }
@@ -72,11 +77,15 @@ const MIN_CALORIES: Record<Sex, number> = { male: 1500, female: 1200 }
 
 export function calculatePlan(input: ProfileInput): Plan {
   const { sex, age, weightKg, heightCm, activity, goal, exerciseMinutes, climate, humid } = input
+  const workoutFuelKcal = Math.min(800, Math.max(0, Math.round(input.workoutFuelKcal ?? 0)))
+  const supplementFuelKcal = Math.min(1000, Math.max(0, Math.round(input.supplementFuelKcal ?? 0)))
 
   // Mifflin-St Jeor equation
   const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161)
   const maintenance = bmr * ACTIVITY_LEVELS[activity].multiplier
-  const target = Math.max(MIN_CALORIES[sex], maintenance + GOALS[goal].calorieDelta)
+  const baselineTarget = Math.max(MIN_CALORIES[sex], maintenance + GOALS[goal].calorieDelta + supplementFuelKcal)
+  const target = Math.max(MIN_CALORIES[sex], baselineTarget + workoutFuelKcal)
+  const workoutCreditKcal = target - baselineTarget
 
   const proteinPerKg = ACTIVITY_LEVELS[activity].proteinPerKg + (goal === 'lose' ? 0.2 : 0)
   const proteinGrams = weightKg * proteinPerKg
@@ -86,17 +95,20 @@ export function calculatePlan(input: ProfileInput): Plan {
   const carbsKcal = Math.max(0, target - proteinKcal - fatKcal)
   const carbsGrams = carbsKcal / 4
 
-  const baseMl = weightKg * 35
-  const exerciseMl = (exerciseMinutes / 30) * 350
+  const baseMl = Math.min(3500, Math.max(1200, weightKg * 35))
+  const intensityFactor = Math.min(1.2, Math.max(0.8, input.exerciseIntensityFactor ?? 1))
+  const exerciseMl = Math.min(2500, (exerciseMinutes / 60) * 450 * intensityFactor)
   const hotEnoughForHumidity = climate === 'warm' || climate === 'hot' || climate === 'extreme'
   const weatherMl = CLIMATES[climate].extraMl + (humid && hotEnoughForHumidity ? 250 : 0)
-  const totalMl = baseMl + exerciseMl + weatherMl
+  const totalMl = Math.min(5000, baseMl + exerciseMl + weatherMl)
 
   const heightM = heightCm / 100
 
   return {
     bmr: Math.round(bmr),
     maintenance: Math.round(maintenance),
+    baselineTarget: Math.round(baselineTarget),
+    workoutCreditKcal: Math.round(workoutCreditKcal),
     target: Math.round(target),
     protein: { grams: Math.round(proteinGrams), kcal: Math.round(proteinKcal), pct: Math.round((proteinKcal / target) * 100) },
     carbs: { grams: Math.round(carbsGrams), kcal: Math.round(carbsKcal), pct: Math.round((carbsKcal / target) * 100) },
@@ -108,7 +120,7 @@ export function calculatePlan(input: ProfileInput): Plan {
       baseMl: Math.round(baseMl),
       exerciseMl: Math.round(exerciseMl),
       weatherMl,
-      glasses: Math.ceil(totalMl / 250),
+      glasses: Math.ceil(totalMl / GLASS_ML),
     },
   }
 }
@@ -179,7 +191,7 @@ export function splitMeals(plan: Plan): MealTarget[] {
   }))
 }
 
-export const GLASS_ML = 250
+export const GLASS_ML = 200
 
 export const LB_PER_KG = 2.20462
 export const CM_PER_IN = 2.54

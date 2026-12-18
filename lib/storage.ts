@@ -8,6 +8,8 @@ export interface CustomMeal {
   protein: number
   carbs: number
   fat: number
+  quantity?: number
+  servingSize?: string
   photo?: string
   loggedAt: string
 }
@@ -23,11 +25,77 @@ export interface DayTarget {
 export interface DayLog {
   eaten: Partial<Record<MealId, boolean>>
   waterMl: number
+  waterEntries?: WaterIntakeEntry[]
   custom: CustomMeal[]
   target?: DayTarget
 }
 
 export type DayLogs = Record<string, DayLog>
+
+export type WorkoutKind = 'strength' | 'cardio' | 'mobility'
+export type SetKind = 'warmup' | 'working'
+
+export interface ExerciseSet {
+  id: string
+  reps: number
+  weightKg: number | null
+  rpe?: number
+  kind: SetKind
+  notes?: string
+}
+
+export interface WorkoutExercise {
+  id: string
+  exerciseId: string
+  name: string
+  primaryMuscle: string
+  secondaryMuscles: string[]
+  equipment: string
+  category: string
+  bodyweight: boolean
+  sets: ExerciseSet[]
+}
+
+export interface CardioDetails {
+  activity: 'running' | 'walking' | 'cycling' | 'swimming' | 'other'
+  distanceKm?: number
+  heartRate?: number
+}
+
+export interface WorkoutSession {
+  id: string
+  title: string
+  kind: WorkoutKind
+  durationMin: number
+  effort: number
+  loggedAt: string
+  notes?: string
+  exercises: WorkoutExercise[]
+  cardio?: CardioDetails
+  mobilityActivity?: string
+}
+
+export interface WorkoutRoutine {
+  id: string
+  title: string
+  kind: WorkoutKind
+  exercises: WorkoutExercise[]
+  cardio?: CardioDetails
+  mobilityActivity?: string
+  createdAt: string
+}
+
+export type WorkoutDraft = Omit<WorkoutSession, 'id' | 'loggedAt'> & {
+  startedAt: string
+  savedAt: string
+  editingWorkoutId?: string
+}
+
+export interface WaterIntakeEntry {
+  id: string
+  amountMl: number
+  loggedAt: string
+}
 
 export interface ReminderSettings {
   enabled: boolean
@@ -54,6 +122,10 @@ export const KEYS = {
   days: 'fuel:days',
   reminders: 'fuel:reminders',
   measuredAt: 'fuel:measured-at',
+  workouts: 'fuel:workouts',
+  workoutRoutines: 'fuel:workout-routines',
+  workoutDraft: 'fuel:workout-draft',
+  customExercises: 'fuel:custom-exercises',
   fired: 'fuel:fired',
 } as const
 
@@ -99,7 +171,7 @@ export function dayTotals(log: DayLog) {
   const t = log.target
   if (t) {
     for (const meal of MEAL_TEMPLATES) {
-      if (!log.eaten[meal.id]) continue
+      if (!log.eaten[meal.id] || log.custom.some((custom) => custom.slot === meal.id)) continue
       totals.kcal += Math.round(t.kcal * meal.share)
       totals.protein += Math.round(t.protein * meal.share)
       totals.carbs += Math.round(t.carbs * meal.share)
@@ -107,10 +179,11 @@ export function dayTotals(log: DayLog) {
     }
   }
   for (const c of log.custom) {
-    totals.kcal += c.kcal
-    totals.protein += c.protein
-    totals.carbs += c.carbs
-    totals.fat += c.fat
+    const quantity = Number.isFinite(c.quantity) && (c.quantity ?? 0) > 0 ? c.quantity ?? 1 : 1
+    totals.kcal += Math.round(c.kcal * quantity)
+    totals.protein += Math.round(c.protein * quantity)
+    totals.carbs += Math.round(c.carbs * quantity)
+    totals.fat += Math.round(c.fat * quantity)
   }
   return totals
 }
