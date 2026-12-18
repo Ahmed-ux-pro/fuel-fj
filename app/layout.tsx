@@ -7,9 +7,9 @@ import './globals.css'
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space-grotesk' })
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' })
 
-const title = 'Fuel — Daily Calories, Macros & Water Calculator'
+const title = 'Fuel — Training, Hydration & Nutrition Tracker'
 const description =
-  'Calculate the calories you need to maintain your weight, your daily protein, carbs and fat, and how much water to drink based on your body, activity and weather.'
+  'Log structured workouts, review training progress, track water intake, and see transparent nutrition and activity estimates.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -44,8 +44,11 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light',
-  themeColor: '#f3f5f8',
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f3f5f8' },
+    { media: '(prefers-color-scheme: dark)', color: '#171c27' },
+  ],
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

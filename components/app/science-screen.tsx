@@ -10,7 +10,8 @@ export function ScienceScreen({ plan, profile }: { plan: Plan; profile: ProfileS
   const activity = ACTIVITY_LEVELS[profile.activity]
   const goal = GOALS[profile.goal]
   const proteinPerKg = activity.proteinPerKg + (profile.goal === 'lose' ? 0.2 : 0)
-  const minutes = typeof profile.exerciseMinutes === 'number' ? profile.exerciseMinutes : 0
+  const baselineTarget = plan.baselineTarget
+  const workoutCredit = plan.workoutCreditKcal
 
   return (
     <div className="flex flex-col gap-5">
@@ -35,8 +36,8 @@ export function ScienceScreen({ plan, profile }: { plan: Plan; profile: ProfileS
       />
       <Step
         title="3. Your goal"
-        source="A ~500 kcal deficit loses about 0.5 kg a week; a ~300 kcal surplus supports lean gain. Never below 1,500 (men) / 1,200 (women)."
-        formula={`${fmt(plan.maintenance)} ${goal.calorieDelta >= 0 ? '+' : '−'} ${Math.abs(goal.calorieDelta)}`}
+        source="Your baseline includes the goal adjustment and optional supplement fuel. The selected percentage of estimated logged-workout calories is added afterward; the baseline is floored at 1,500 kcal (men) / 1,200 kcal (women)."
+        formula={`${fmt(plan.maintenance)} ${goal.calorieDelta >= 0 ? '+' : '−'} ${Math.abs(goal.calorieDelta)} + ${fmt(typeof profile.supplementFuelKcal === 'number' ? profile.supplementFuelKcal : 0)} supplement + ${fmt(workoutCredit)} workout credit (${profile.workoutCreditPercent}%)`}
         result={`${fmt(plan.target)} kcal target`}
       />
       <Step
@@ -65,8 +66,8 @@ export function ScienceScreen({ plan, profile }: { plan: Plan; profile: ProfileS
       />
       <Step
         title="8. Water"
-        source="35 ml per kg body weight, +350 ml per 30 min of exercise (ACSM sweat-loss guidance), plus extra for heat: warm +400, hot +800, very hot +1,300 ml, and +250 ml for high humidity."
-        formula={`${w} × 35 + ${minutes} ÷ 30 × 350 + ${plan.water.weatherMl} (${CLIMATES[profile.climate].label})`}
+        source="A configurable body-size baseline, an estimated fluid adjustment for logged workout duration and effort, and selected weather/humidity adjustments. The combined daily estimate is capped at 5 L; it is not a measurement or medical instruction."
+        formula={`${fmt(plan.water.baseMl)} baseline + ${fmt(plan.water.exerciseMl)} workout estimate + ${fmt(plan.water.weatherMl)} weather (${CLIMATES[profile.climate].label})`}
         result={`${(plan.water.totalMl / 1000).toFixed(1)} L ≈ ${plan.water.glasses} glasses`}
       />
 

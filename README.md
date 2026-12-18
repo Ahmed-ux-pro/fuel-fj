@@ -4,7 +4,7 @@ A small, installable web app that works out how much you should eat and drink to
 
 Enter your body, activity level and goal once. Fuel calculates your resting energy, daily burn, calorie target, protein / carbs / fat split, fiber and water target. Then it gives you a simple daily screen: a calorie ring, macro bars, a water glass you can tap, a meal plan, and a 30-day history.
 
-Everything is stored on your device. There is no account, no server and no analytics on your food data.
+Your food data stays on your device. There is no account and no analytics; the only server-side data is the push subscription and reminder schedule needed to notify you when the app is closed.
 
 ## Features
 
@@ -13,9 +13,12 @@ Everything is stored on your device. There is no account, no server and no analy
 - **Today** — calorie ring, macro progress, tappable water glass, meal checklist.
 - **Meals** — suggested plan with per-meal macros and ideas, plus your own meals with an optional photo.
 - **History** — 30-day calendar with calorie and water rings per day.
-- **Reminders** — meal, water and monthly check-in notifications while the app is open.
+- **Reminders** — meal, water and monthly check-in notifications, in-app and as background web push when the app is closed.
 - **Units** — metric and imperial.
-- **Installable** — web app manifest, icons and a service worker for notifications.
+- **Installable** — web app manifest, 192/512/1024 icons and a service worker for notifications.
+- **Adaptive theme** — follows the device light or dark appearance.
+- **Backups** — export or restore your local profile, meals, history and reminder settings as JSON.
+- **Offline** — the service worker caches the app shell and assets, so Fuel opens and works without a network after the first visit. Everything you log is written to `localStorage` and reminders keep firing while the app is open.
 
 ## Getting started
 
@@ -24,7 +27,7 @@ pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). Background push needs `DATABASE_URL` (Neon Postgres); everything else runs without it.
 
 ```bash
 pnpm typecheck   # tsc --noEmit
@@ -59,6 +62,7 @@ app/
   manifest.ts           PWA manifest
   opengraph-image.tsx   generated social card
   robots.ts, sitemap.ts
+  api/push/             public key, subscribe and cron route handlers
 components/
   app/                  screens and app shell
   fitness/              form controls and weather lookup
@@ -66,11 +70,20 @@ components/
 lib/
   nutrition.ts          formulas, meal templates, types
   storage.ts            localStorage schema and day helpers
-  reminders.ts          notification scheduling
+  reminders.ts          in-app notification scheduling
+  push.ts               browser subscribe / sync / disable / test
+  push-server.ts        VAPID keys and web-push delivery
+  push-schedule.ts      timezone-aware due calculation and sanitizing
+  push-deliver.ts       sends due reminders and records what was sent
+  push-loop.ts          starts, wakes and repairs the per-subscription loop
+  push-types.ts         shared push schedule types
+  db/                   Drizzle client and schema (Neon Postgres)
   site.ts               canonical site URL
+workflows/
+  push-reminders.ts     durable sleep-until-due reminder loop
 public/
   meals/                meal photos
-  sw.js                 notification service worker
+  sw.js                 offline cache and notification service worker
 ```
 
 ## Data and privacy
@@ -85,19 +98,26 @@ All data lives in `localStorage` under the `fuel:` prefix:
 
 Meal photos are compressed to a 480 px JPEG data URL and stored in the same place. Clearing site data deletes everything. There is no sync between devices.
 
+Background push adds a small server-side footprint in Neon Postgres: the browser's push endpoint and keys, your IANA timezone, the reminder schedule, and a per-day record of what has already been sent. No food, weight or profile data leaves the device.
+
+## Background push notifications
+
+Reminders can arrive with the app closed through the standard Web Push protocol: the browser's `PushManager` subscribes, `web-push` on the server signs the payload with VAPID keys, and the browser vendor's push service delivers it. VAPID keys are generated on first use and stored in the `app_settings` table, so there is nothing to configure by hand.
+
+Each subscription gets a durable reminder loop built on the [Workflow SDK](https://workflow-sdk.dev). The loop reads the schedule, sleeps until the next reminder is due, sends it, and repeats, so a meal at 13:00 arrives at 13:00 without polling and without an external scheduler. Loops run on the QuickJS runtime with snapshotting, which keeps resume cost flat however long they live. Saving a new schedule wakes the loop so it re-plans immediately, and a loop whose run has died is replaced on the next app open.
+
+`GET /api/push/cron` is the safety net. It delivers anything already due and restarts a loop whose run has finished or failed. A `vercel.json` cron calls it once a day, and it is idempotent and self-throttled to one run per 50 seconds, so it is also safe to ping from an external scheduler if you want a tighter net. Set `CRON_SECRET` to require `Authorization: Bearer <CRON_SECRET>` (or `?secret=`).
+
+The 15-minute grace window means an occasional late or skipped tick does not lose a reminder. Queued pushes are kept for an hour (TTL), so a device that is briefly offline still receives the reminder when it reconnects. Use **Send test** in the Reminders card to confirm delivery with the app closed.
+
 ## Known limitations
 
-- **Reminders only fire while the app is open.** There is no push server, so a closed tab cannot notify you.
+- **Background reminders need the Workflow runtime.** Loops run on Vercel's Workflow infrastructure; on a host without a World configured, only in-app reminders fire. On iOS, web push requires the app to be added to the Home Screen.
 - **Photos share the ~5 MB localStorage budget.** A few dozen photos will fill it; the app warns you when writes fail.
-- **No export or backup.** Clearing browser data loses your history.
-- **Light theme only.**
 - **No tests or CI.**
 
 ## Roadmap
 
-1. Export / import a JSON backup, and move photos to IndexedDB.
-2. Real web push (Vercel Cron + `web-push`) so reminders work with the app closed.
-3. Optional account + Postgres sync (Neon + Drizzle) with local-first fallback.
-4. Dark theme and a proper 192/512 maskable icon set.
-5. Offline caching in the service worker (or Serwist) so the app opens without a network.
-6. Unit and component tests for the nutrition math and storage helpers.
+1. Move photos to IndexedDB to reduce localStorage pressure.
+2. Optional account + Postgres sync (Neon + Drizzle) with local-first fallback.
+3. Unit and component tests for the nutrition math and storage helpers.
