@@ -99,7 +99,7 @@ export function dayTotals(log: DayLog) {
   const t = log.target
   if (t) {
     for (const meal of MEAL_TEMPLATES) {
-      if (!log.eaten[meal.id]) continue
+      if (!log.eaten[meal.id] || log.custom.some((custom) => custom.slot === meal.id)) continue
       totals.kcal += Math.round(t.kcal * meal.share)
       totals.protein += Math.round(t.protein * meal.share)
       totals.carbs += Math.round(t.carbs * meal.share)
