@@ -131,6 +131,7 @@ export function FuelApp() {
   const [measuredAt, setMeasuredAt] = useState<string>('')
   const [now, setNow] = useState(() => new Date())
   const [sheetSlot, setSheetSlot] = useState<MealId | null>(null)
+  const [sheetEditingMeal, setSheetEditingMeal] = useState<CustomMeal | null>(null)
   const [storageFull, setStorageFull] = useState(false)
   const [push, setPush] = useState<PushStatus>('off')
   const [online, setOnline] = useState(true)
@@ -359,12 +360,17 @@ export function FuelApp() {
   }, [commitWaterEntries, days, todayKey])
   const addCustom = useCallback(
     (meal: CustomMeal) => {
-      updateToday((d) => ({
-        ...d,
-        eaten: { ...d.eaten, [meal.slot]: true },
-        custom: [...d.custom.filter((existing) => existing.slot !== meal.slot), meal],
-      }))
+      updateToday((d) => {
+        const previousMeal = d.custom.find((existing) => existing.id === meal.id)
+        const custom = [...d.custom.filter((existing) => existing.id !== meal.id), meal]
+        const eaten = { ...d.eaten, [meal.slot]: true }
+        if (previousMeal && previousMeal.slot !== meal.slot && !custom.some((entry) => entry.slot === previousMeal.slot)) {
+          eaten[previousMeal.slot] = false
+        }
+        return { ...d, eaten, custom }
+      })
       setSheetSlot(null)
+      setSheetEditingMeal(null)
     },
     [updateToday],
   )
@@ -379,8 +385,18 @@ export function FuelApp() {
     }),
     [updateToday],
   )
-  const openSheet = useCallback((slot?: MealId) => setSheetSlot(slot ?? guessSlot(reminders.mealTimes)), [reminders.mealTimes])
-  const closeSheet = useCallback(() => setSheetSlot(null), [])
+  const openSheet = useCallback((slot?: MealId) => {
+    setSheetEditingMeal(null)
+    setSheetSlot(slot ?? guessSlot(reminders.mealTimes))
+  }, [reminders.mealTimes])
+  const openEditMeal = useCallback((meal: CustomMeal) => {
+    setSheetEditingMeal(meal)
+    setSheetSlot(meal.slot)
+  }, [])
+  const closeSheet = useCallback(() => {
+    setSheetSlot(null)
+    setSheetEditingMeal(null)
+  }, [])
 
   const enableBackground = useCallback(async () => {
     const next = await enablePush({ ...schedule, enabled: true })
@@ -462,6 +478,7 @@ export function FuelApp() {
             totals={totals}
             onToggleMeal={toggleMeal}
             onAddMeal={openSheet}
+            onEditMeal={openEditMeal}
             onRemoveCustom={removeCustom}
             waterMl={todayLog.waterMl}
             waterEntries={waterEntries}
@@ -476,7 +493,7 @@ export function FuelApp() {
         )}
       </main>
       <BottomNav tab={plan ? tab : 'profile'} onChange={changeTab} />
-      {sheetSlot && <AddMealSheet slot={sheetSlot} onClose={closeSheet} onSave={addCustom} />}
+      {sheetSlot && <AddMealSheet key={sheetEditingMeal?.id ?? sheetSlot} slot={sheetSlot} existing={sheetEditingMeal ?? undefined} onClose={closeSheet} onSave={addCustom} />}
     </div>
   )
 }

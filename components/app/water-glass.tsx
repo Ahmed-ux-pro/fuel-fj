@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Droplets, Plus, Trash2 } from 'lucide-react'
-import type { Plan } from '@/lib/nutrition'
+import { Droplets, Minus, Plus, Trash2 } from 'lucide-react'
+import { GLASS_ML, type Plan } from '@/lib/nutrition'
 import type { WaterIntakeEntry } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 
@@ -53,8 +53,14 @@ export function WaterGlass({
         </span>
       </div>
 
-      <div role="progressbar" aria-label="Daily water goal" aria-valuemin={0} aria-valuemax={targetMl} aria-valuenow={Math.min(drankMl, targetMl)} className="h-3 overflow-hidden rounded-full bg-secondary">
-        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
+      <div className="flex items-center justify-center gap-6 py-1">
+        <button type="button" onClick={() => { const latest = entries.at(-1); if (!latest) return; const next = latest.amountMl - GLASS_ML; if (next > 0) onUpdate(latest.id, next); else onRemove(latest.id) }} disabled={drankMl === 0} aria-label="Remove about one glass of water" className="flex size-12 items-center justify-center rounded-full bg-secondary text-foreground transition-transform active:scale-90 disabled:opacity-40">
+          <Minus className="size-5" aria-hidden="true" />
+        </button>
+        <WaterCupFill pct={pct} onAdd={() => onAdd(GLASS_ML)} />
+        <button type="button" onClick={() => onAdd(GLASS_ML)} aria-label={`Add ${GLASS_ML} millilitres of water`} className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-90">
+          <Plus className="size-5" aria-hidden="true" />
+        </button>
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{Math.round(pct)}% complete</span><span>{entries.length} logged entr{entries.length === 1 ? 'y' : 'ies'}</span></div>
 
@@ -91,6 +97,24 @@ export function WaterGlass({
         })}</ul>
       </div>
     </section>
+  )
+}
+
+const GLASS_SHAPE = 'polygon(0% 0%, 100% 0%, 86% 100%, 14% 100%)'
+
+function WaterCupFill({ pct, onAdd }: { pct: number; onAdd: () => void }) {
+  const waveBottom = pct <= 0 ? '-12%' : pct >= 100 ? '108%' : `${pct}%`
+
+  return (
+    <button type="button" onClick={onAdd} aria-label={`Add one glass of water. Daily goal ${Math.round(pct)}% complete.`} className="group relative h-52 w-36 rounded-xl transition-transform duration-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+      <span className="absolute inset-0 bg-border" style={{ clipPath: GLASS_SHAPE }} aria-hidden="true" />
+      <span className="absolute inset-1 overflow-hidden bg-primary" style={{ clipPath: GLASS_SHAPE }} aria-hidden="true">
+        <span className="absolute -left-[80%] aspect-square w-[260%] animate-[spin_7s_linear_infinite] rounded-[42%] bg-secondary transition-[bottom] duration-700 ease-out motion-reduce:animate-none" style={{ bottom: waveBottom }} />
+        <span className="absolute left-[20%] top-[8%] h-[72%] w-2 -rotate-6 rounded-full bg-card/35" />
+      </span>
+      <span className="absolute inset-x-0 bottom-4 text-center font-mono text-sm font-semibold text-primary-foreground" aria-hidden="true">{pct > 12 ? `${Math.round(pct)}%` : ''}</span>
+      <span className="absolute inset-x-0 top-1/3 text-center text-xs font-medium text-muted-foreground opacity-80 group-hover:opacity-100" aria-hidden="true">{pct < 55 ? 'Tap to drink' : ''}</span>
+    </button>
   )
 }
 

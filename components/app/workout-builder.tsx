@@ -17,6 +17,15 @@ const KIND_OPTIONS = [
 ]
 const CARDIO_OPTIONS = ['running', 'walking', 'cycling', 'swimming', 'other'] as const
 
+function formatTimer(totalSeconds: number) {
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+    : `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
 function localDateTime() {
   const date = new Date()
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
@@ -94,8 +103,21 @@ export function WorkoutBuilder({
   const [customBodyweight, setCustomBodyweight] = useState(false)
   const [formError, setFormError] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [clockNow, setClockNow] = useState(() => Date.now())
+  const [restRemaining, setRestRemaining] = useState(0)
+  const startedAt = form?.startedAt
 
   useEffect(() => setForm(draft), [draft])
+  useEffect(() => {
+    if (!startedAt) return
+    const interval = window.setInterval(() => setClockNow(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [startedAt])
+  useEffect(() => {
+    if (restRemaining <= 0) return
+    const timeout = window.setTimeout(() => setRestRemaining((remaining) => Math.max(0, remaining - 1)), 1000)
+    return () => window.clearTimeout(timeout)
+  }, [restRemaining])
 
   const visibleExercises = useMemo(() => {
     const query = exerciseSearch.trim().toLowerCase()
@@ -266,6 +288,8 @@ export function WorkoutBuilder({
   const workingSetCount = form.exercises.reduce((sum, exercise) => sum + exercise.sets.filter((set) => set.kind === 'working').length, 0)
   const volumeKg = form.exercises.reduce((sum, exercise) => sum + exercise.sets.filter((set) => set.kind === 'working' && set.weightKg !== null).reduce((setSum, set) => setSum + (set.weightKg ?? 0) * set.reps, 0), 0)
   const weightUnit = units === 'imperial' ? 'lb' : 'kg'
+  const elapsedSeconds = Number.isFinite(Date.parse(form.startedAt)) ? Math.max(0, Math.floor((clockNow - Date.parse(form.startedAt)) / 1000)) : 0
+  const elapsedLabel = formatTimer(elapsedSeconds)
 
   return (
     <section className="flex flex-col gap-5 rounded-3xl bg-card p-5 ring-1 ring-border" aria-labelledby="workout-builder-heading">
@@ -277,16 +301,31 @@ export function WorkoutBuilder({
         <button type="button" onClick={() => { setDraft(null); setFormError('') }} aria-label="Close workout draft" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground"><X className="size-4" /></button>
       </div>
 
-      <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-        Workout name
-        <input value={form.title} onChange={(event) => updateForm({ title: event.target.value })} maxLength={80} className="min-h-11 rounded-xl border border-input bg-background px-3 text-base font-normal" />
-      </label>
-      <Segmented legend="Workout type" name="workout-kind" value={form.kind} onChange={chooseKind} options={KIND_OPTIONS} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-foreground">Date &amp; start time<input type="datetime-local" value={form.startedAt} onChange={(event) => updateForm({ startedAt: event.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2 text-sm font-normal" /></label>
-        <NumberInput label="Duration" value={form.durationMin} min={1} max={600} unit="min" onChange={(value) => updateForm({ durationMin: value === '' ? 0 : value })} />
+      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary p-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-muted-foreground">Workout timer</span>
+          <span className="font-mono text-xl font-semibold text-foreground" aria-live="off">{elapsedLabel}</span>
+        </div>
+        <div className="flex flex-col gap-1 text-right">
+          <span className="text-xs font-medium text-muted-foreground">Rest timer</span>
+          <span className="font-mono text-xl font-semibold text-foreground" role="timer" aria-live="polite">{formatTimer(restRemaining)}</span>
+        </div>
+        <div className="col-span-2 flex flex-wrap items-center gap-2" role="group" aria-label="Start rest timer">
+          {[30, 60, 90].map((seconds) => <button key={seconds} type="button" onClick={() => setRestRemaining(seconds)} className="min-h-10 min-w-14 rounded-full bg-card px-3 text-sm font-medium text-foreground">{seconds}s</button>)}
+          {restRemaining > 0 && <button type="button" onClick={() => setRestRemaining(0)} className="min-h-10 rounded-full px-3 text-sm font-medium text-muted-foreground">Stop</button>}
+        </div>
       </div>
-      <NumberInput label="Effort (RPE)" value={form.effort} min={1} max={10} unit="/ 10" onChange={(value) => updateForm({ effort: value === '' ? 0 : value })} />
+      <Segmented legend="Workout type" name="workout-kind" value={form.kind} onChange={chooseKind} options={KIND_OPTIONS} />
+      <NumberInput label="Duration" value={form.durationMin} min={1} max={600} unit="min" onChange={(value) => updateForm({ durationMin: value === '' ? 0 : value })} />
+      <details className="rounded-2xl bg-secondary p-3">
+        <summary className="cursor-pointer text-sm font-medium text-foreground">Session details</summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <label className="flex flex-col gap-2 text-sm font-medium text-foreground">Workout name<input value={form.title} onChange={(event) => updateForm({ title: event.target.value })} maxLength={80} className="min-h-11 rounded-xl border border-input bg-background px-3 text-base font-normal" /></label>
+          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-foreground">Date &amp; start time<input type="datetime-local" value={form.startedAt} onChange={(event) => updateForm({ startedAt: event.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2 text-sm font-normal" /></label>
+          <NumberInput label="Effort (RPE)" value={form.effort} min={1} max={10} unit="/ 10" onChange={(value) => updateForm({ effort: value === '' ? 0 : value })} />
+          <label className="flex flex-col gap-2 text-sm font-medium text-foreground">Notes <span className="text-xs font-normal text-muted-foreground">Optional</span><textarea value={form.notes ?? ''} onChange={(event) => updateForm({ notes: event.target.value.slice(0, 1000) })} maxLength={1000} rows={3} placeholder="How did it feel? Anything to remember?" className="rounded-xl border border-input bg-background px-3 py-2 text-base font-normal" /></label>
+        </div>
+      </details>
 
       {form.kind === 'strength' && (
         <div className="flex flex-col gap-4">
@@ -362,7 +401,6 @@ export function WorkoutBuilder({
 
       {form.kind === 'mobility' && <label className="flex flex-col gap-2 text-sm font-medium text-foreground">Session focus<input value={form.mobilityActivity ?? ''} onChange={(event) => updateForm({ mobilityActivity: event.target.value.slice(0, 60) })} maxLength={60} placeholder="Stretching, yoga, recovery" className="min-h-11 rounded-xl border border-input bg-background px-3 text-base font-normal" /></label>}
       {(form.kind !== 'strength' || form.exercises.length > 0) && <button type="button" onClick={saveRoutine} className="min-h-10 rounded-full border border-input text-sm font-medium text-foreground">Save as routine</button>}
-      <label className="flex flex-col gap-2 text-sm font-medium text-foreground">Notes <span className="text-xs font-normal text-muted-foreground">Optional</span><textarea value={form.notes ?? ''} onChange={(event) => updateForm({ notes: event.target.value.slice(0, 1000) })} maxLength={1000} rows={3} placeholder="How did it feel? Anything to remember?" className="rounded-xl border border-input bg-background px-3 py-2 text-base font-normal" /></label>
       {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
       {confirmation && <p role="status" className="text-sm text-primary">{confirmation}</p>}
       <div className="flex gap-2">

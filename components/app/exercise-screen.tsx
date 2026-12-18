@@ -118,29 +118,49 @@ export function ExerciseScreen({
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Training &amp; recovery</p>
         <h1 className="text-3xl font-bold tracking-tight text-foreground text-balance">Exercise</h1>
-        <p className="text-sm leading-relaxed text-muted-foreground text-pretty">Log a session, see what changed, and keep your daily targets grounded in what you actually did.</p>
       </header>
 
-      <section className="flex flex-col gap-4 rounded-3xl bg-card p-5 ring-1 ring-border" aria-labelledby="today-training-heading">
+      <WorkoutBuilder
+        routines={routines}
+        customExercises={customExercises}
+        draft={draft}
+        units={profile.units}
+        weightKg={weightKg}
+        onDraftChange={onDraftChange}
+        onSaveWorkout={onSaveWorkout}
+        onSaveRoutine={onSaveRoutine}
+        onRemoveRoutine={onRemoveRoutine}
+        onSaveCustomExercise={onSaveCustomExercise}
+      />
+
+      <section className="flex flex-col gap-3 rounded-3xl bg-card p-4 ring-1 ring-border" aria-labelledby="today-training-heading">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="today-training-heading" className="text-sm font-medium text-muted-foreground">Today&apos;s activity</h2>
+          <div>
+            <h2 id="today-training-heading" className="text-sm font-medium text-muted-foreground">Today</h2>
+            <p className="mt-1 text-sm font-semibold text-foreground">{summary.todayMinutes > 0 ? 'Workout logged' : 'No workout logged yet'}</p>
+          </div>
           <Activity className="size-4 text-primary" aria-hidden="true" />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-2">
           <SummaryValue icon={Clock3} label="Training time" value={`${summary.todayMinutes} min`} />
-          <SummaryValue icon={Flame} label="Active calorie estimate" value={`~${summary.todayFuelKcal} kcal`} />
-          <SummaryValue icon={Droplets} label="Extra fluid estimate" value={`+${summary.todayHydrationMl} ml`} />
-          <SummaryValue icon={CalendarDays} label="Sessions this week" value={`${summary.weekSessionCount}`} />
+          <SummaryValue icon={Flame} label="Estimated calories" value={`~${summary.todayFuelKcal} kcal`} />
         </div>
-        <div className="rounded-2xl bg-secondary p-3">
-          <div className="flex items-baseline justify-between gap-2"><p className="text-sm font-medium text-foreground">Today&apos;s food target</p><p className="font-mono text-sm font-semibold text-foreground">{plan.target.toLocaleString()} kcal</p></div>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Baseline {baselineTarget.toLocaleString()} kcal + {creditedKcal.toLocaleString()} kcal workout credit ({profile.workoutCreditPercent}% of estimated burn). Burn estimate: ~{summary.todayFuelKcal.toLocaleString()} kcal.</p>
-        </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">Calories are approximate net active energy using (MET − 1) × 3.5 × body weight ÷ 200 × minutes. MET varies by workout type and RPE; actual burn can differ substantially.</p>
+        <p className="text-xs text-muted-foreground">Food target {plan.target.toLocaleString()} kcal · {profile.workoutCreditPercent}% workout credit</p>
       </section>
 
+      <section aria-labelledby="recent-sessions-heading" className="flex flex-col gap-2">
+        <h2 id="recent-sessions-heading" className="text-sm font-semibold text-foreground">Recent sessions</h2>
+        {workouts.slice(0, 3).length ? (
+          <ul className="flex flex-col gap-2">
+            {workouts.slice(0, 3).map((workout) => <li key={workout.id} className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3 py-2 ring-1 ring-border"><span className="min-w-0"><span className="block truncate text-sm font-medium text-foreground">{workout.title}</span><span className="text-xs capitalize text-muted-foreground">{workout.kind} · {new Date(workout.loggedAt).toLocaleDateString()}</span></span><span className="shrink-0 font-mono text-xs text-muted-foreground">{workout.durationMin} min</span></li>)}
+          </ul>
+        ) : <p className="rounded-2xl bg-card p-3 text-sm text-muted-foreground ring-1 ring-border">No sessions yet.</p>}
+      </section>
+      <a href="#progress-details" className="min-h-11 self-start rounded-full bg-secondary px-4 py-3 text-sm font-medium text-foreground">View progress &amp; settings</a>
+      <details id="progress-details" className="rounded-3xl bg-card p-4 ring-1 ring-border">
+        <summary className="cursor-pointer text-sm font-semibold text-foreground">Progress &amp; settings</summary>
+        <div className="mt-4 flex flex-col gap-4">
       <section className="flex flex-col gap-4 rounded-3xl bg-card p-5 ring-1 ring-border" aria-labelledby="training-progress-heading">
         <div className="flex items-center justify-between gap-3"><h2 id="training-progress-heading" className="text-sm font-medium text-muted-foreground">Training progress</h2><TrendingUp className="size-4 text-primary" aria-hidden="true" /></div>
         <div className="grid grid-cols-2 gap-3">
@@ -159,19 +179,6 @@ export function ExerciseScreen({
         {summary.exerciseInsights.filter((insight) => insight.repsChange !== undefined || insight.weightChangeKg !== undefined).map((insight) => <p key={`lift-${insight.exerciseId}`} className="rounded-xl bg-secondary p-3 text-xs leading-relaxed text-foreground">{insight.exerciseName}: {insight.repsChange === undefined ? '' : `${insight.repsChange >= 0 ? '+' : ''}${insight.repsChange} reps`}{insight.repsChange !== undefined && insight.weightChangeKg !== undefined ? ' · ' : ''}{insight.weightChangeKg === undefined ? '' : `${insight.weightChangeKg >= 0 ? '+' : ''}${insight.weightChangeKg} kg best working weight`} vs previous session.</p>)}
         {summary.cardioComparisons.map((insight) => <p key={`cardio-${insight.activity}`} className="rounded-xl bg-secondary p-3 text-xs leading-relaxed text-foreground">{insight.activity}: distance {insight.distanceChangePct >= 0 ? 'increased' : 'decreased'} {Math.abs(insight.distanceChangePct)}%; {insight.paceImproved ? 'pace improved' : 'pace changed'} {Math.abs(insight.paceChangePct)}% to {insight.currentPace} {insight.paceUnit} vs your previous session.</p>)}
       </section>
-
-      <WorkoutBuilder
-        routines={routines}
-        customExercises={customExercises}
-        draft={draft}
-        units={profile.units}
-        weightKg={weightKg}
-        onDraftChange={onDraftChange}
-        onSaveWorkout={onSaveWorkout}
-        onSaveRoutine={onSaveRoutine}
-        onRemoveRoutine={onRemoveRoutine}
-        onSaveCustomExercise={onSaveCustomExercise}
-      />
 
       <section className="flex flex-col gap-4 rounded-3xl bg-card p-5 ring-1 ring-border" aria-labelledby="progress-charts-heading">
         <div className="flex flex-col gap-1"><h2 id="progress-charts-heading" className="text-sm font-medium text-muted-foreground">Progress over time</h2><p className="text-xs leading-relaxed text-muted-foreground">Only logged sessions are plotted. No estimates are filled in for missing data.</p></div>
@@ -206,14 +213,19 @@ export function ExerciseScreen({
         <NumberField label="Extra daily fuel from another supplement plan" unit="kcal" value={profile.supplementFuelKcal ?? 0} onChange={(value: Num) => update('supplementFuelKcal', value === '' ? '' : Math.min(1000, Math.max(0, value)))} min={0} max={1000} step={25} />
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="workout-history-heading">
-        <div className="flex items-center justify-between gap-3"><div><h2 id="workout-history-heading" className="text-lg font-semibold text-foreground">Workout history</h2><p className="text-xs text-muted-foreground">{workouts.length} saved session{workouts.length === 1 ? '' : 's'}</p></div></div>
+        </div>
+      </details>
+      <details className="rounded-3xl bg-card p-4 ring-1 ring-border">
+        <summary className="cursor-pointer text-sm font-semibold text-foreground">Workout history · {workouts.length} saved</summary>
+        <div className="mt-4 flex flex-col gap-3" aria-labelledby="workout-history-heading">
+        <h2 id="workout-history-heading" className="sr-only">Workout history</h2>
         {workouts.length > 0 && <div className="flex flex-col gap-2 rounded-2xl bg-card p-3 ring-1 ring-border">
           <label className="flex flex-col gap-1 text-xs font-medium text-foreground">Search workouts or exercises<input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="e.g. bench press" className="min-h-10 rounded-xl border border-input bg-background px-3 text-sm font-normal" /></label>
           <div className="grid grid-cols-2 gap-2"><label className="flex flex-col gap-1 text-xs font-medium text-foreground">Type<select value={historyType} onChange={(event) => setHistoryType(event.target.value as 'all' | WorkoutKind)} className="min-h-10 rounded-xl border border-input bg-background px-2 text-sm">{FILTER_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label className="flex flex-col gap-1 text-xs font-medium text-foreground">Date range<select value={historyRange} onChange={(event) => setHistoryRange(event.target.value)} className="min-h-10 rounded-xl border border-input bg-background px-2 text-sm"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="all">All time</option></select></label></div>
         </div>}
         {visibleSessions.length > 0 ? <ul className="flex flex-col gap-3">{visibleSessions.map((workout) => <WorkoutHistoryItem key={workout.id} workout={workout} weightKg={weightKg} units={profile.units} onEdit={() => onDraftChange(draftFromSession(workout, true))} onRepeat={() => onDraftChange(draftFromSession(workout, false))} onRemove={() => onRemoveWorkout(workout.id)} />)}</ul> : <p className="rounded-2xl bg-card p-4 text-sm leading-relaxed text-muted-foreground ring-1 ring-border">{workouts.length ? 'No workouts match these filters.' : 'Your sessions will appear here after your first workout. You can edit or repeat each one.'}</p>}
-      </section>
+        </div>
+      </details>
       <p className="text-xs leading-relaxed text-muted-foreground">All workout, profile and hydration records stay on this device. Estimates are for general wellness and are not medical advice.</p>
     </div>
   )

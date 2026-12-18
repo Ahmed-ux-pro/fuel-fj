@@ -35,23 +35,27 @@ async function compressImage(file: File): Promise<string> {
 
 export function AddMealSheet({
   slot: initialSlot,
+  existing,
   onClose,
   onSave,
 }: {
   slot: MealId
+  existing?: CustomMeal
   onClose: () => void
   onSave: (meal: CustomMeal) => void
 }) {
   const titleId = useId()
-  const [step, setStep] = useState<'choose' | 'form'>('choose')
-  const [photo, setPhoto] = useState<string>()
+  const [step, setStep] = useState<'choose' | 'form'>(existing || initialSlot ? 'form' : 'choose')
+  const [photo, setPhoto] = useState<string | undefined>(existing?.photo)
   const [loadingPhoto, setLoadingPhoto] = useState(false)
-  const [name, setName] = useState('')
-  const [slot, setSlot] = useState<MealId>(initialSlot)
-  const [kcal, setKcal] = useState<Num>('')
-  const [protein, setProtein] = useState<Num>('')
-  const [carbs, setCarbs] = useState<Num>('')
-  const [fat, setFat] = useState<Num>('')
+  const [name, setName] = useState(existing?.name ?? '')
+  const [slot, setSlot] = useState<MealId>(existing?.slot ?? initialSlot)
+  const [kcal, setKcal] = useState<Num>(existing?.kcal ?? '')
+  const [protein, setProtein] = useState<Num>(existing?.protein ?? '')
+  const [carbs, setCarbs] = useState<Num>(existing?.carbs ?? '')
+  const [fat, setFat] = useState<Num>(existing?.fat ?? '')
+  const [quantity, setQuantity] = useState<Num>(existing?.quantity ?? 1)
+  const [servingSize, setServingSize] = useState(existing?.servingSize ?? 'serving')
   const [error, setError] = useState('')
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
@@ -114,18 +118,22 @@ export function AddMealSheet({
 
   function save(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim()) return setError('Give your meal a name.')
-    if (finalKcal <= 0 || finalKcal > 5000) return setError('Enter calories (or macros) between 1 and 5,000 kcal.')
+    if (!name.trim()) return setError('Give this food a name.')
+    if (finalKcal <= 0 || finalKcal > 5000) return setError('Enter calories (or macros) between 1 and 5,000 kcal per serving.')
+    if (typeof quantity !== 'number' || quantity <= 0 || quantity > 20) return setError('Quantity must be greater than 0 and no more than 20 servings.')
+    if (!servingSize.trim()) return setError('Enter a serving size, such as 100 g or 1 cup.')
     onSave({
-      id: crypto.randomUUID(),
+      id: existing?.id ?? crypto.randomUUID(),
       name: name.trim().slice(0, 60),
       slot,
       kcal: Math.round(finalKcal),
       protein: Math.round(n(protein)),
       carbs: Math.round(n(carbs)),
       fat: Math.round(n(fat)),
+      quantity,
+      servingSize: servingSize.trim().slice(0, 40),
       photo,
-      loggedAt: new Date().toISOString(),
+      loggedAt: existing?.loggedAt ?? new Date().toISOString(),
     })
   }
 
@@ -148,7 +156,7 @@ export function AddMealSheet({
         <span className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-xl font-semibold text-foreground">
-            {step === 'choose' ? 'Add a meal' : 'Meal details'}
+            {existing ? 'Edit food' : step === 'choose' ? 'Add food' : 'Food details'}
           </h2>
           <button
             type="button"
@@ -251,8 +259,12 @@ export function AddMealSheet({
               </div>
             )}
 
-            <TextField label="Meal name" value={name} onChange={setName} placeholder="e.g. Chicken shawarma bowl" />
+            <TextField label="Food name" value={name} onChange={setName} placeholder="e.g. Grilled chicken" />
             <Segmented legend="Which meal?" name="slot" value={slot} onChange={setSlot} options={SLOTS} columns="grid-cols-2" />
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3">
+              <NumberField label="Quantity" value={quantity} onChange={setQuantity} min={0.01} max={20} step={0.25} />
+              <TextField label="Serving size" value={servingSize} onChange={setServingSize} placeholder="e.g. 100 g" />
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <NumberField label="Protein" unit="g" value={protein} onChange={setProtein} min={0} max={400} />
@@ -274,7 +286,7 @@ export function AddMealSheet({
               type="submit"
               className="h-12 rounded-full bg-primary font-medium text-primary-foreground transition-transform active:scale-[0.98]"
             >
-              {finalKcal > 0 ? `Log meal · ${Math.round(finalKcal)} kcal` : 'Log meal'}
+              {existing ? 'Save food changes' : finalKcal > 0 ? `Log food · ${Math.round(finalKcal * (typeof quantity === 'number' ? quantity : 1))} kcal` : 'Log food'}
             </button>
           </form>
         )}

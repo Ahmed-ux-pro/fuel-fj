@@ -8,6 +8,8 @@ export interface CustomMeal {
   protein: number
   carbs: number
   fat: number
+  quantity?: number
+  servingSize?: string
   photo?: string
   loggedAt: string
 }
@@ -177,10 +179,11 @@ export function dayTotals(log: DayLog) {
     }
   }
   for (const c of log.custom) {
-    totals.kcal += c.kcal
-    totals.protein += c.protein
-    totals.carbs += c.carbs
-    totals.fat += c.fat
+    const quantity = Number.isFinite(c.quantity) && (c.quantity ?? 0) > 0 ? c.quantity ?? 1 : 1
+    totals.kcal += Math.round(c.kcal * quantity)
+    totals.protein += Math.round(c.protein * quantity)
+    totals.carbs += Math.round(c.carbs * quantity)
+    totals.fat += Math.round(c.fat * quantity)
   }
   return totals
 }
