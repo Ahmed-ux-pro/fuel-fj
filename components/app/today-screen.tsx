@@ -3,7 +3,8 @@
 import Image from 'next/image'
 import { CalendarClock, Check, ChevronRight, Dumbbell, Plus, ThermometerSun, Trash2 } from 'lucide-react'
 import { CLIMATES, type MealId, type MealTarget, type Plan } from '@/lib/nutrition'
-import type { CustomMeal, Totals } from '@/lib/storage'
+import type { CustomMeal, Totals, WaterIntakeEntry } from '@/lib/storage'
+import type { WorkoutSummary } from '@/lib/training'
 import { CustomThumb } from './meals-screen'
 import { cn } from '@/lib/utils'
 import type { ProfileState } from './fuel-app'
@@ -21,7 +22,12 @@ export function TodayScreen({
   onAddMeal,
   onRemoveCustom,
   waterMl,
-  onWaterChange,
+  waterEntries,
+  waterHistory,
+  onAddWater,
+  onUpdateWater,
+  onRemoveWater,
+  workoutSummary,
   onNavigate,
   measurementDue,
 }: {
@@ -35,7 +41,12 @@ export function TodayScreen({
   onAddMeal: (slot?: MealId) => void
   onRemoveCustom: (id: string) => void
   waterMl: number
-  onWaterChange: (ml: number) => void
+  waterEntries: WaterIntakeEntry[]
+  waterHistory: { date: string; consumedMl: number; targetMl: number }[]
+  onAddWater: (amountMl: number) => void
+  onUpdateWater: (id: string, amountMl: number) => void
+  onRemoveWater: (id: string) => void
+  workoutSummary: WorkoutSummary
   onNavigate: (tab: Tab) => void
   measurementDue: boolean
 }) {
@@ -51,12 +62,12 @@ export function TodayScreen({
         <p className="-mt-1 text-sm leading-relaxed text-muted-foreground">Your daily meals, hydration and progress.</p>
         <button
           type="button"
-          onClick={() => onNavigate('profile')}
+          onClick={() => onNavigate('exercise')}
           className="flex w-fit items-center gap-3 rounded-full bg-card py-1.5 pl-3 pr-2 text-sm text-foreground ring-1 ring-border transition-colors hover:bg-secondary"
         >
           <span className="flex items-center gap-1.5">
             <Dumbbell className="size-4 text-accent" aria-hidden="true" />
-            {`${profile.exerciseMinutes || 0} min`}
+            {`${workoutSummary.todayMinutes} min logged`}
           </span>
           <span className="flex items-center gap-1.5">
             <ThermometerSun className="size-4 text-primary" aria-hidden="true" />
@@ -64,7 +75,7 @@ export function TodayScreen({
             {profile.humid ? ', humid' : ''}
           </span>
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span className="sr-only">Edit today&apos;s activity and weather</span>
+          <span className="sr-only">Open today&apos;s workout log</span>
         </button>
       </header>
 
@@ -77,7 +88,7 @@ export function TodayScreen({
             </p>
             <button
               type="button"
-          onClick={() => onNavigate('exercise')}
+          onClick={() => onNavigate('profile')}
               className="h-9 w-fit rounded-full bg-foreground px-4 text-sm font-medium text-background"
             >
               Update now
@@ -86,8 +97,16 @@ export function TodayScreen({
         </section>
       )}
 
-      <CalorieCard plan={plan} consumed={consumed} />
-      <WaterGlass water={plan.water} drankMl={waterMl} onChange={onWaterChange} />
+      <CalorieCard plan={plan} consumed={consumed} workoutSummary={workoutSummary} creditPercent={profile.workoutCreditPercent} />
+      <WaterGlass
+        water={plan.water}
+        drankMl={waterMl}
+        entries={waterEntries}
+        history={waterHistory}
+        onAdd={onAddWater}
+        onUpdate={onUpdateWater}
+        onRemove={onRemoveWater}
+      />
 
       <section aria-labelledby="meals-heading" className="flex flex-col gap-3 rounded-3xl bg-card p-5 ring-1 ring-border">
         <div className="flex items-center justify-between">
@@ -170,10 +189,16 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 function CalorieCard({
   plan,
   consumed,
+  workoutSummary,
+  creditPercent,
 }: {
   plan: Plan
   consumed: { kcal: number; protein: number; carbs: number; fat: number }
+  workoutSummary: WorkoutSummary
+  creditPercent: number
 }) {
+  const creditedKcal = plan.workoutCreditKcal
+  const baselineTarget = plan.baselineTarget
   const progress = Math.min(1, consumed.kcal / plan.target)
   const remaining = Math.max(0, plan.target - consumed.kcal)
 
@@ -209,6 +234,11 @@ function CalorieCard({
           <span className="font-mono text-xs text-muted-foreground">{`of ${plan.target.toLocaleString('en-US')} kcal`}</span>
         </div>
       </div>
+      <dl className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary p-3 text-xs">
+        <div className="flex flex-col gap-1"><dt className="text-muted-foreground">Baseline target</dt><dd className="font-mono font-medium text-foreground">{baselineTarget.toLocaleString()} kcal</dd></div>
+        <div className="flex flex-col gap-1"><dt className="text-muted-foreground">Workout credit</dt><dd className="font-mono font-medium text-foreground">+{creditedKcal.toLocaleString()} kcal</dd></div>
+        <div className="col-span-2 border-t border-border pt-2 text-muted-foreground">Estimated burn ~{workoutSummary.todayFuelKcal.toLocaleString()} kcal · {creditPercent}% credited</div>
+      </dl>
       <div className="flex flex-col gap-3">
         <MacroBar label="Protein" eaten={consumed.protein} target={plan.protein.grams} barClass="bg-primary" />
         <MacroBar label="Carbs" eaten={consumed.carbs} target={plan.carbs.grams} barClass="bg-accent" />

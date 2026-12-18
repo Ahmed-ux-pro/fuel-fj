@@ -23,6 +23,7 @@ export interface DayTarget {
 export interface DayLog {
   eaten: Partial<Record<MealId, boolean>>
   waterMl: number
+  waterEntries?: WaterIntakeEntry[]
   custom: CustomMeal[]
   target?: DayTarget
 }
@@ -30,16 +31,67 @@ export interface DayLog {
 export type DayLogs = Record<string, DayLog>
 
 export type WorkoutKind = 'strength' | 'cardio' | 'mobility'
+export type SetKind = 'warmup' | 'working'
+
+export interface ExerciseSet {
+  id: string
+  reps: number
+  weightKg: number | null
+  rpe?: number
+  kind: SetKind
+  notes?: string
+}
+
+export interface WorkoutExercise {
+  id: string
+  exerciseId: string
+  name: string
+  primaryMuscle: string
+  secondaryMuscles: string[]
+  equipment: string
+  category: string
+  bodyweight: boolean
+  sets: ExerciseSet[]
+}
+
+export interface CardioDetails {
+  activity: 'running' | 'walking' | 'cycling' | 'swimming' | 'other'
+  distanceKm?: number
+  heartRate?: number
+}
 
 export interface WorkoutSession {
   id: string
   title: string
   kind: WorkoutKind
   durationMin: number
-  sets: number
-  reps: number
-  loadKg: number
   effort: number
+  loggedAt: string
+  notes?: string
+  exercises: WorkoutExercise[]
+  cardio?: CardioDetails
+  mobilityActivity?: string
+}
+
+export interface WorkoutRoutine {
+  id: string
+  title: string
+  kind: WorkoutKind
+  exercises: WorkoutExercise[]
+  cardio?: CardioDetails
+  mobilityActivity?: string
+  createdAt: string
+}
+
+export type WorkoutDraft = Omit<WorkoutSession, 'id' | 'loggedAt'> & {
+  startedAt: string
+  savedAt: string
+  editingWorkoutId?: string
+}
+
+export interface WaterIntakeEntry {
+  id: string
+  amountMl: number
   loggedAt: string
 }
 
@@ -69,6 +121,9 @@ export const KEYS = {
   reminders: 'fuel:reminders',
   measuredAt: 'fuel:measured-at',
   workouts: 'fuel:workouts',
+  workoutRoutines: 'fuel:workout-routines',
+  workoutDraft: 'fuel:workout-draft',
+  customExercises: 'fuel:custom-exercises',
   fired: 'fuel:fired',
 } as const
 

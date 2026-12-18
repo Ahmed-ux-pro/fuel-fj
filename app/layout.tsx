@@ -7,9 +7,9 @@ import './globals.css'
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space-grotesk' })
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' })
 
-const title = 'Fuel — Personalized Meals, Hydration & Workouts'
+const title = 'Fuel — Training, Hydration & Nutrition Tracker'
 const description =
-  'Track workouts and get adaptive meal and hydration estimates based on your body measurements, training density and local weather.'
+  'Log structured workouts, review training progress, track water intake, and see transparent nutrition and activity estimates.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

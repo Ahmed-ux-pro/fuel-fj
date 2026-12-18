@@ -55,6 +55,8 @@ export interface ProfileInput {
 export interface Plan {
   bmr: number
   maintenance: number
+  baselineTarget: number
+  workoutCreditKcal: number
   target: number
   protein: { grams: number; kcal: number; pct: number }
   carbs: { grams: number; kcal: number; pct: number }
@@ -81,7 +83,9 @@ export function calculatePlan(input: ProfileInput): Plan {
   // Mifflin-St Jeor equation
   const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161)
   const maintenance = bmr * ACTIVITY_LEVELS[activity].multiplier
-  const target = Math.max(MIN_CALORIES[sex], maintenance + GOALS[goal].calorieDelta + workoutFuelKcal + supplementFuelKcal)
+  const baselineTarget = Math.max(MIN_CALORIES[sex], maintenance + GOALS[goal].calorieDelta + supplementFuelKcal)
+  const target = Math.max(MIN_CALORIES[sex], baselineTarget + workoutFuelKcal)
+  const workoutCreditKcal = target - baselineTarget
 
   const proteinPerKg = ACTIVITY_LEVELS[activity].proteinPerKg + (goal === 'lose' ? 0.2 : 0)
   const proteinGrams = weightKg * proteinPerKg
@@ -91,18 +95,20 @@ export function calculatePlan(input: ProfileInput): Plan {
   const carbsKcal = Math.max(0, target - proteinKcal - fatKcal)
   const carbsGrams = carbsKcal / 4
 
-  const baseMl = weightKg * 35
-  const intensityFactor = Math.min(1.35, Math.max(0.75, input.exerciseIntensityFactor ?? 1))
-  const exerciseMl = (exerciseMinutes / 30) * 350 * intensityFactor
+  const baseMl = Math.min(3500, Math.max(1200, weightKg * 35))
+  const intensityFactor = Math.min(1.2, Math.max(0.8, input.exerciseIntensityFactor ?? 1))
+  const exerciseMl = Math.min(2500, (exerciseMinutes / 60) * 450 * intensityFactor)
   const hotEnoughForHumidity = climate === 'warm' || climate === 'hot' || climate === 'extreme'
   const weatherMl = CLIMATES[climate].extraMl + (humid && hotEnoughForHumidity ? 250 : 0)
-  const totalMl = baseMl + exerciseMl + weatherMl
+  const totalMl = Math.min(5000, baseMl + exerciseMl + weatherMl)
 
   const heightM = heightCm / 100
 
   return {
     bmr: Math.round(bmr),
     maintenance: Math.round(maintenance),
+    baselineTarget: Math.round(baselineTarget),
+    workoutCreditKcal: Math.round(workoutCreditKcal),
     target: Math.round(target),
     protein: { grams: Math.round(proteinGrams), kcal: Math.round(proteinKcal), pct: Math.round((proteinKcal / target) * 100) },
     carbs: { grams: Math.round(carbsGrams), kcal: Math.round(carbsKcal), pct: Math.round((carbsKcal / target) * 100) },

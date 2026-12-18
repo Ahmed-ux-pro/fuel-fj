@@ -140,7 +140,6 @@ export function ProfileScreen({
             <Card title="Lifestyle">
               <Segmented legend="Activity level" name="activity" value={profile.activity} onChange={(v) => update('activity', v)} columns="grid-cols-1" options={(Object.keys(ACTIVITY_LEVELS) as ActivityLevel[]).map((key) => ({ value: key, label: ACTIVITY_LEVELS[key].label, hint: ACTIVITY_LEVELS[key].description }))} />
               <Segmented legend="Goal" name="goal" value={profile.goal} onChange={(v) => update('goal', v)} options={(Object.keys(GOALS) as Goal[]).map((key) => ({ value: key, label: GOALS[key].label }))} />
-              <NumberField label="Exercise today" unit="min" value={profile.exerciseMinutes} onChange={(v) => update('exerciseMinutes', v)} min={0} max={600} step={5} />
             </Card>
             {onDone && <button type="submit" className="h-12 rounded-full bg-primary font-medium text-primary-foreground transition-transform active:scale-[0.98]">See my fuel</button>}
           </form>

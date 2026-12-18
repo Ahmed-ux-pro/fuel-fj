@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { Camera, Check, Clock, Trash2, UtensilsCrossed } from 'lucide-react'
 import type { MealId, MealTarget, Plan } from '@/lib/nutrition'
-import type { CustomMeal } from '@/lib/storage'
+import type { CustomMeal, WaterIntakeEntry } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 import { WaterGlass } from './water-glass'
 
@@ -16,7 +16,11 @@ export function MealsScreen({
   onRemoveCustom,
   water,
   waterMl,
-  onWaterChange,
+  waterEntries,
+  waterHistory,
+  onAddWater,
+  onUpdateWater,
+  onRemoveWater,
 }: {
   meals: MealTarget[]
   eaten: Partial<Record<MealId, boolean>>
@@ -26,7 +30,11 @@ export function MealsScreen({
   onRemoveCustom: (id: string) => void
   water: Plan['water']
   waterMl: number
-  onWaterChange: (ml: number) => void
+  waterEntries: WaterIntakeEntry[]
+  waterHistory: { date: string; consumedMl: number; targetMl: number }[]
+  onAddWater: (amountMl: number) => void
+  onUpdateWater: (id: string, amountMl: number) => void
+  onRemoveWater: (id: string) => void
 }) {
   const customBySlot = new Map(custom.map((meal) => [meal.slot, meal]))
   const doneCount = meals.filter((meal) => eaten[meal.id] || customBySlot.has(meal.id)).length
@@ -40,7 +48,7 @@ export function MealsScreen({
         </p>
       </header>
 
-      <WaterGlass water={water} drankMl={waterMl} onChange={onWaterChange} />
+      <WaterGlass water={water} drankMl={waterMl} entries={waterEntries} history={waterHistory} onAdd={onAddWater} onUpdate={onUpdateWater} onRemove={onRemoveWater} />
 
       <section aria-labelledby="plan-heading" className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
