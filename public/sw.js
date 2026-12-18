@@ -1,4 +1,4 @@
-const VERSION = 'v5'
+const VERSION = 'v6'
 const SHELL_CACHE = `fuel-shell-${VERSION}`
 const ASSET_CACHE = `fuel-assets-${VERSION}`
 const SHELL_URL = '/'

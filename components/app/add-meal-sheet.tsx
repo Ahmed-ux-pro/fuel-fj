@@ -20,13 +20,16 @@ async function compressImage(file: File): Promise<string> {
   const url = URL.createObjectURL(file)
   try {
     const img = new Image()
+    img.crossOrigin = 'anonymous'
     img.src = url
     await img.decode()
     const scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight))
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(img.naturalWidth * scale)
     canvas.height = Math.round(img.naturalHeight * scale)
-    canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Image canvas is unavailable')
+    context.drawImage(img, 0, 0, canvas.width, canvas.height)
     return canvas.toDataURL('image/jpeg', 0.72)
   } finally {
     URL.revokeObjectURL(url)

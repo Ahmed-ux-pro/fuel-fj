@@ -133,6 +133,7 @@ export const MEAL_TEMPLATES: {
   time: string
   share: number
   image: string
+  imageSmall: string
   ideas: string[]
 }[] = [
   {
@@ -140,7 +141,8 @@ export const MEAL_TEMPLATES: {
     name: 'Breakfast',
     time: '7:30 AM',
     share: 0.25,
-    image: '/meals/breakfast.png',
+    image: '/meals/breakfast-960.webp',
+    imageSmall: '/meals/breakfast-480.webp',
     ideas: ['Greek yogurt, oats & berries', 'Eggs on whole-grain toast', 'Banana protein smoothie'],
   },
   {
@@ -148,7 +150,8 @@ export const MEAL_TEMPLATES: {
     name: 'Lunch',
     time: '12:30 PM',
     share: 0.35,
-    image: '/meals/lunch.png',
+    image: '/meals/lunch-960.webp',
+    imageSmall: '/meals/lunch-480.webp',
     ideas: ['Grilled chicken, rice & veggies', 'Tuna wrap with salad', 'Lentil & quinoa bowl'],
   },
   {
@@ -156,7 +159,8 @@ export const MEAL_TEMPLATES: {
     name: 'Snack',
     time: '4:00 PM',
     share: 0.1,
-    image: '/meals/snack.png',
+    image: '/meals/snack-960.webp',
+    imageSmall: '/meals/snack-480.webp',
     ideas: ['Apple with peanut butter', 'Handful of almonds', 'Cottage cheese & fruit'],
   },
   {
@@ -164,7 +168,8 @@ export const MEAL_TEMPLATES: {
     name: 'Dinner',
     time: '7:30 PM',
     share: 0.3,
-    image: '/meals/dinner.png',
+    image: '/meals/dinner-960.webp',
+    imageSmall: '/meals/dinner-480.webp',
     ideas: ['Salmon, sweet potato & broccoli', 'Lean beef stir-fry', 'Tofu curry with brown rice'],
   },
 ]
@@ -174,6 +179,7 @@ export interface MealTarget {
   name: string
   time: string
   image: string
+  imageSmall: string
   ideas: string[]
   kcal: number
   protein: number

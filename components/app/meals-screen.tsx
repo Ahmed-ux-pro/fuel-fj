@@ -64,9 +64,14 @@ export function MealsScreen({
                 {logged ? (
                   <CustomThumb meal={logged} />
                 ) : (
-                  <span className="relative size-11 shrink-0 overflow-hidden rounded-xl bg-secondary">
+                  <picture className="relative size-11 shrink-0 overflow-hidden rounded-xl bg-secondary">
+                    <source
+                      type="image/webp"
+                      srcSet={`${meal.imageSmall} 480w, ${meal.image} 960w`}
+                      sizes="44px"
+                    />
                     <Image src={meal.image || '/placeholder.svg'} alt="" fill sizes="44px" className="object-cover" />
-                  </span>
+                  </picture>
                 )}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-1 text-sm font-medium text-foreground">
