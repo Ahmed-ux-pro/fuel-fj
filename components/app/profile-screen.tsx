@@ -28,6 +28,8 @@ export function ProfileScreen({
   pushStatus,
   onEnablePush,
   onDisablePush,
+  pushSyncError,
+  onRetryPushSync,
 }: {
   profile: ProfileState
   update: UpdateProfile
@@ -41,7 +43,9 @@ export function ProfileScreen({
   daysSinceMeasured: number
   pushStatus: PushStatus
   onEnablePush: () => Promise<PushStatus>
-  onDisablePush: () => Promise<void>
+  onDisablePush: () => Promise<boolean>
+  pushSyncError: string
+  onRetryPushSync: () => Promise<boolean>
 }) {
   const [panel, setPanel] = useState<'home' | 'details' | 'calculations'>(invalid ? 'details' : 'home')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -161,6 +165,8 @@ export function ProfileScreen({
             pushStatus={pushStatus}
             onEnablePush={onEnablePush}
             onDisablePush={onDisablePush}
+            pushSyncError={pushSyncError}
+            onRetryPushSync={onRetryPushSync}
           />
         </>
       )}

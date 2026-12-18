@@ -2,12 +2,17 @@ import { NextResponse } from 'next/server'
 import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { pushSubscriptions } from '@/lib/db/schema'
+import { pushOperatorAuthError } from '@/lib/push-auth'
+import { claimPushRateLimit } from '@/lib/push-security'
 import { sendPush } from '@/lib/push-server'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export async function POST(request: Request) {
+  const authError = pushOperatorAuthError(request)
+  if (authError) return authError
+
   let body: unknown
   try {
     body = await request.json()
@@ -27,6 +32,14 @@ export async function POST(request: Request) {
     .limit(1)
   if (!subscription) {
     return NextResponse.json({ error: 'Not subscribed' }, { status: 404 })
+  }
+
+  const cooldownSeconds = 60
+  if (!(await claimPushRateLimit(2, cooldownSeconds))) {
+    return NextResponse.json(
+      { error: 'Test push rate limit reached' },
+      { status: 429, headers: { 'Retry-After': String(cooldownSeconds) } },
+    )
   }
 
   try {

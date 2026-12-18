@@ -1,5 +1,37 @@
 import type { MealTarget } from './nutrition'
-import { KEYS, dateKey, readJSON, toMinutes, writeJSON, type ReminderSettings } from './storage'
+import type { ReminderSettings } from './storage'
+
+const FIRED_KEY = 'fuel:fired'
+
+function dateKey(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function toMinutes(hhmm: string) {
+  const [hours, minutes] = hhmm.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+function readFired() {
+  try {
+    const raw = localStorage.getItem(FIRED_KEY)
+    if (!raw) return {}
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, true> : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeFired(value: Record<string, true>) {
+  try {
+    localStorage.setItem(FIRED_KEY, JSON.stringify(value))
+  } catch {
+    // A later app open can retry after storage becomes available.
+  }
+}
 
 export type Permission = NotificationPermission | 'unsupported'
 
@@ -48,6 +80,40 @@ interface Due {
   title: string
   body: string
   url: string
+}
+
+export function nextReminder({ now, reminders, meals, waterMl, waterTargetMl, measurementDue }: DueInput) {
+  if (!reminders.enabled) return null
+  if (measurementDue) return { title: 'Monthly check-in', when: 'Due now' }
+
+  const candidates: { title: string; at: Date }[] = []
+  const addCandidate = (title: string, dayOffset: number, minutes: number) => {
+    const at = new Date(now)
+    at.setDate(at.getDate() + dayOffset)
+    at.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
+    if (at > now) candidates.push({ title, at })
+  }
+
+  for (let dayOffset = 0; dayOffset <= 1; dayOffset += 1) {
+    for (const meal of meals) {
+      addCandidate(`Meal: ${meal.name}`, dayOffset, toMinutes(reminders.mealTimes[meal.id]))
+    }
+
+    if (reminders.water && (dayOffset > 0 || waterMl < waterTargetMl)) {
+      const from = toMinutes(reminders.waterFrom)
+      const to = toMinutes(reminders.waterTo)
+      const every = Math.max(30, reminders.waterEveryMin || 90)
+      for (let minutes = from; minutes <= to; minutes += every) {
+        addCandidate('Water', dayOffset, minutes)
+      }
+    }
+  }
+
+  const next = candidates.sort((a, b) => a.at.getTime() - b.at.getTime())[0]
+  if (!next) return null
+  const today = dateKey(now) === dateKey(next.at)
+  const time = next.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return { title: next.title, when: today ? `Today at ${time}` : `Tomorrow at ${time}` }
 }
 
 export function dueReminders({ now, reminders, meals, waterMl, waterTargetMl, measurementDue }: DueInput): Due[] {
@@ -99,12 +165,12 @@ export function dueReminders({ now, reminders, meals, waterMl, waterTargetMl, me
 export async function fireDue(due: Due[]) {
   if (due.length === 0) return
   const today = dateKey()
-  const fired = readJSON<Record<string, true>>(KEYS.fired, {})
+  const fired = readFired()
   const fresh = Object.fromEntries(Object.entries(fired).filter(([k]) => k.startsWith(today)))
   for (const item of due) {
     if (fresh[item.key]) continue
     fresh[item.key] = true
     await showReminder(item.title, item.body, item.key, item.url)
   }
-  writeJSON(KEYS.fired, fresh)
+  writeFired(fresh)
 }

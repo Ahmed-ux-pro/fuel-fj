@@ -19,12 +19,16 @@ export function RemindersCard({
   pushStatus,
   onEnablePush,
   onDisablePush,
+  pushSyncError,
+  onRetryPushSync,
 }: {
   reminders: ReminderSettings
   onChange: (next: ReminderSettings) => void
   pushStatus: PushStatus
   onEnablePush: () => Promise<PushStatus>
-  onDisablePush: () => Promise<void>
+  onDisablePush: () => Promise<boolean>
+  pushSyncError: string
+  onRetryPushSync: () => Promise<boolean>
 }) {
   const initialPermission = useSyncExternalStore<Permission>(subscribe, notificationPermission, () => 'default')
   const [permission, setPermission] = useState<Permission | null>(null)
@@ -32,21 +36,46 @@ export function RemindersCard({
   const set = <K extends keyof ReminderSettings>(key: K, value: ReminderSettings[K]) => onChange({ ...reminders, [key]: value })
   const backgroundOn = pushStatus === 'on' && reminders.enabled
   const [pushError, setPushError] = useState('')
+  const [pending, setPending] = useState(false)
 
   async function toggle() {
+    if (pending) return
     setPushError('')
-    if (backgroundOn) {
-      onChange({ ...reminders, enabled: false })
-      await onDisablePush()
-      return
+    setPending(true)
+    try {
+      if (backgroundOn) {
+        const disabled = await onDisablePush()
+        if (!disabled) {
+          setPushError('Could not update the saved subscription. Keep notifications on and retry.')
+          return
+        }
+        onChange({ ...reminders, enabled: false })
+        return
+      }
+      const result = await onEnablePush()
+      setPermission(result === 'blocked' ? 'denied' : result === 'unsupported' ? 'unsupported' : 'granted')
+      if (result !== 'on') {
+        setPushError('Push notifications could not be enabled. Check notification permission and try again.')
+        return
+      }
+      onChange({ ...reminders, enabled: true })
+    } catch {
+      setPushError('Could not update notifications. Check your connection and try again.')
+    } finally {
+      setPending(false)
     }
-    const result = await onEnablePush()
-    setPermission(result === 'blocked' ? 'denied' : result === 'unsupported' ? 'unsupported' : 'granted')
-    if (result !== 'on') {
-      setPushError('Push notifications could not be enabled. Check notification permission and try again.')
-      return
+  }
+
+  async function retrySync() {
+    setPushError('')
+    setPending(true)
+    try {
+      if (!(await onRetryPushSync())) setPushError('Reminder settings could not sync. Retry when you are online.')
+    } catch {
+      setPushError('Reminder settings could not sync. Retry when you are online.')
+    } finally {
+      setPending(false)
     }
-    onChange({ ...reminders, enabled: true })
   }
 
   return (
@@ -60,7 +89,8 @@ export function RemindersCard({
         role="switch"
         aria-checked={backgroundOn}
         onClick={toggle}
-        disabled={perm === 'unsupported'}
+        disabled={pending || perm === 'unsupported'}
+        aria-busy={pending}
         className="flex items-center gap-3 text-left disabled:opacity-60"
       >
         <span
@@ -72,7 +102,7 @@ export function RemindersCard({
           {backgroundOn ? <Bell className="size-5" aria-hidden="true" /> : <BellOff className="size-5" aria-hidden="true" />}
         </span>
         <span className="flex flex-1 flex-col">
-          <span className="font-medium text-foreground">Notifications</span>
+          <span className="font-medium text-foreground">{pending ? 'Updating notifications…' : 'Notifications'}</span>
           <span className="text-sm text-muted-foreground">Meals, water, and monthly check-ins</span>
         </span>
         <span className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', backgroundOn ? 'bg-primary' : 'bg-input')}>
@@ -94,6 +124,14 @@ export function RemindersCard({
       )}
 
       {pushError && <p role="alert" className="text-sm text-destructive">{pushError}</p>}
+      {pushSyncError && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-secondary p-3">
+          <p role="alert" className="text-sm leading-relaxed text-foreground">{pushSyncError}</p>
+          <button type="button" onClick={retrySync} disabled={pending} className="min-h-10 w-fit rounded-full bg-foreground px-4 text-sm font-medium text-background disabled:opacity-60">
+            Retry reminder sync
+          </button>
+        </div>
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium text-foreground">Meal times</legend>

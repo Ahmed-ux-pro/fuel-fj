@@ -5,7 +5,7 @@ import { CLIMATES, type MealId, type MealTarget, type Plan } from '@/lib/nutriti
 import type { CustomMeal, Totals, WaterIntakeEntry } from '@/lib/storage'
 import type { WorkoutSummary } from '@/lib/training'
 import { CustomThumb } from './meals-screen'
-import { cn } from '@/lib/utils'
+import { CalorieCard, DailyNutritionProgress } from './nutrition-progress'
 import type { ProfileState } from './fuel-app'
 import type { Tab } from './bottom-nav'
 import { WaterGlass } from './water-glass'
@@ -30,6 +30,7 @@ export function TodayScreen({
   workoutSummary,
   onNavigate,
   measurementDue,
+  nextReminder,
 }: {
   plan: Plan
   profile: ProfileState
@@ -50,6 +51,7 @@ export function TodayScreen({
   workoutSummary: WorkoutSummary
   onNavigate: (tab: Tab) => void
   measurementDue: boolean
+  nextReminder: { title: string; when: string } | null
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -77,6 +79,28 @@ export function TodayScreen({
           <span className="sr-only">Open today&apos;s workout log</span>
         </button>
       </header>
+
+      <section aria-label="Daily snapshot" className="flex flex-col gap-3 rounded-3xl bg-card p-4 ring-1 ring-border">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-muted-foreground">Calories remaining</span>
+            <span className="font-mono text-2xl font-semibold text-foreground">
+              {Math.max(0, plan.target - consumed.kcal).toLocaleString()} <span className="text-sm font-normal">kcal</span>
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 text-right">
+            <span className="text-sm font-medium text-muted-foreground">Macros left</span>
+            <span className="font-mono text-sm text-foreground">
+              {`P ${Math.max(0, plan.protein.grams - consumed.protein)} · C ${Math.max(0, plan.carbs.grams - consumed.carbs)} · F ${Math.max(0, plan.fat.grams - consumed.fat)} g`}
+            </span>
+          </div>
+        </div>
+        {nextReminder && (
+          <p role="status" className="border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">
+            Next reminder: <span className="font-medium text-foreground">{nextReminder.title}</span> · {nextReminder.when}
+          </p>
+        )}
+      </section>
 
       {measurementDue && (
         <section className="flex items-start gap-3 rounded-3xl bg-accent/15 p-4 ring-1 ring-accent/40" aria-label="Monthly check-in">
@@ -107,15 +131,7 @@ export function TodayScreen({
       />
 
       <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
-        <section aria-labelledby="daily-nutrition-heading" className="flex min-w-0 flex-col gap-3 rounded-3xl bg-card p-3 ring-1 ring-border">
-          <h2 id="daily-nutrition-heading" className="text-sm font-medium text-muted-foreground">Daily nutrition</h2>
-          <div className="grid grid-cols-4 gap-1">
-            <NutritionBar label="Calories" shortLabel="kcal" eaten={consumed.kcal} target={plan.target} unit="kcal" color="bg-primary" />
-            <NutritionBar label="Protein" shortLabel="P·g" eaten={consumed.protein} target={plan.protein.grams} unit="g" color="bg-accent" />
-            <NutritionBar label="Fats" shortLabel="F·g" eaten={consumed.fat} target={plan.fat.grams} unit="g" color="bg-foreground" />
-            <NutritionBar label="Carbohydrates" shortLabel="C·g" eaten={consumed.carbs} target={plan.carbs.grams} unit="g" color="bg-muted-foreground" />
-          </div>
-        </section>
+        <DailyNutritionProgress plan={plan} consumed={consumed} />
 
         <section aria-labelledby="meals-heading" className="flex min-w-0 flex-col gap-3 rounded-3xl bg-card p-3 ring-1 ring-border">
           <div className="flex items-center justify-between gap-2">
@@ -177,120 +193,6 @@ export function TodayScreen({
         </section>
       </div>
       <CalorieCard plan={plan} consumed={consumed} workoutSummary={workoutSummary} creditPercent={profile.workoutCreditPercent} />
-    </div>
-  )
-}
-
-function NutritionBar({ label, shortLabel, eaten, target, unit, color }: {
-  label: string
-  shortLabel: string
-  eaten: number
-  target: number
-  unit: string
-  color: string
-}) {
-  const pct = target > 0 ? Math.min(100, eaten / target * 100) : 0
-  const compact = (value: number) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
-
-  return (
-    <div className="flex min-w-0 flex-col items-center gap-1 rounded-xl bg-secondary/60 px-0 py-2" title={`${label}: ${eaten.toLocaleString()} of ${target.toLocaleString()} ${unit}`}>
-      <span className="whitespace-nowrap text-[8px] font-medium text-foreground" aria-hidden="true">{shortLabel}</span>
-      <div className="flex h-20 w-3 items-end overflow-hidden rounded-full bg-background" role="progressbar" aria-label={`${label} consumed`} aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(eaten, target)} aria-valuetext={`${eaten.toLocaleString()} of ${target.toLocaleString()} ${unit}`}>
-        <div className={cn('w-full rounded-full transition-[height] duration-500', color)} style={{ height: `${pct}%` }} />
-      </div>
-      <span className="whitespace-nowrap text-center font-mono text-[8px] leading-tight text-foreground">{compact(eaten)}</span>
-      <span className="whitespace-nowrap text-center font-mono text-[8px] leading-tight text-muted-foreground">{compact(target)}</span>
-      <span className="sr-only">{label}</span>
-    </div>
-  )
-}
-
-const RADIUS = 80
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS
-
-function CalorieCard({
-  plan,
-  consumed,
-  workoutSummary,
-  creditPercent,
-}: {
-  plan: Plan
-  consumed: { kcal: number; protein: number; carbs: number; fat: number }
-  workoutSummary: WorkoutSummary
-  creditPercent: number
-}) {
-  const creditedKcal = plan.workoutCreditKcal
-  const baselineTarget = plan.baselineTarget
-  const progress = Math.min(1, consumed.kcal / plan.target)
-  const remaining = Math.max(0, plan.target - consumed.kcal)
-
-  return (
-    <section aria-labelledby="cal-heading" className="flex flex-col gap-6 rounded-3xl bg-card p-5 ring-1 ring-border">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="cal-heading" className="text-sm font-medium text-muted-foreground">
-          Calories
-        </h2>
-        <span className="rounded-full bg-secondary px-3 py-1 font-mono text-xs text-foreground">
-          {`${Math.round(progress * 100)}% of goal`}
-        </span>
-      </div>
-      <div className="relative mx-auto size-48">
-        <svg viewBox="0 0 200 200" className="size-full -rotate-90" aria-hidden="true">
-          <circle cx="100" cy="100" r={RADIUS} fill="none" strokeWidth="16" className="stroke-secondary" />
-          <circle
-            cx="100"
-            cy="100"
-            r={RADIUS}
-            fill="none"
-            strokeWidth="16"
-            strokeLinecap="round"
-            strokeDasharray={CIRCUMFERENCE}
-            strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
-            className="stroke-accent transition-[stroke-dashoffset] duration-700 ease-out"
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center" aria-live="polite">
-          <span className="font-mono text-4xl font-semibold text-foreground">{remaining.toLocaleString('en-US')}</span>
-          <span className="text-sm text-muted-foreground">kcal left</span>
-          <span className="mt-1 font-mono text-xs text-muted-foreground">{`${consumed.kcal.toLocaleString('en-US')} kcal eaten`}</span>
-          <span className="font-mono text-xs text-muted-foreground">{`of ${plan.target.toLocaleString('en-US')} kcal`}</span>
-        </div>
-      </div>
-      <dl className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary p-3 text-xs">
-        <div className="flex flex-col gap-1"><dt className="text-muted-foreground">Baseline target</dt><dd className="font-mono font-medium text-foreground">{baselineTarget.toLocaleString()} kcal</dd></div>
-        <div className="flex flex-col gap-1"><dt className="text-muted-foreground">Workout credit</dt><dd className="font-mono font-medium text-foreground">+{creditedKcal.toLocaleString()} kcal</dd></div>
-        <div className="col-span-2 border-t border-border pt-2 text-muted-foreground">Estimated burn ~{workoutSummary.todayFuelKcal.toLocaleString()} kcal · {creditPercent}% credited</div>
-      </dl>
-      <div className="flex flex-col gap-3">
-        <MacroBar label="Protein" eaten={consumed.protein} target={plan.protein.grams} barClass="bg-primary" />
-        <MacroBar label="Carbs" eaten={consumed.carbs} target={plan.carbs.grams} barClass="bg-accent" />
-        <MacroBar label="Fat" eaten={consumed.fat} target={plan.fat.grams} barClass="bg-foreground" />
-      </div>
-    </section>
-  )
-}
-
-function MacroBar({ label, eaten, target, barClass }: { label: string; eaten: number; target: number; barClass: string }) {
-  const pct = Math.min(100, (eaten / target) * 100)
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between text-sm">
-        <span className="font-medium text-foreground">{label}</span>
-        <span className="font-mono text-muted-foreground">
-          <span className="text-foreground">{eaten}</span>
-          {` / ${target} g`}
-        </span>
-      </div>
-      <div
-        className="h-2.5 overflow-hidden rounded-full bg-secondary"
-        role="progressbar"
-        aria-label={`${label} eaten`}
-        aria-valuemin={0}
-        aria-valuemax={target}
-        aria-valuenow={eaten}
-      >
-        <div className={cn('h-full rounded-full transition-[width] duration-700 ease-out', barClass)} style={{ width: `${pct}%` }} />
-      </div>
     </div>
   )
 }

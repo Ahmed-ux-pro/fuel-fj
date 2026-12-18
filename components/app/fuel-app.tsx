@@ -34,8 +34,8 @@ import {
   type WorkoutRoutine,
   type WaterIntakeEntry,
 } from '@/lib/storage'
-import { dueReminders, fireDue, registerWorker } from '@/lib/reminders'
-import { disablePush, enablePush, pushStatus, sendTestPush, syncPush, type PushStatus } from '@/lib/push'
+import { dueReminders, fireDue, nextReminder as getNextReminder, registerWorker } from '@/lib/reminders'
+import { disablePush, enablePush, pushStatus, syncPush, type PushStatus } from '@/lib/push'
 import type { PushSchedule } from '@/lib/push-types'
 import { normalizeCustomExercises, type ExerciseDefinition } from '@/lib/exercise-library'
 import { BottomNav, type Tab } from './bottom-nav'
@@ -134,6 +134,7 @@ export function FuelApp() {
   const [sheetEditingMeal, setSheetEditingMeal] = useState<CustomMeal | null>(null)
   const [storageFull, setStorageFull] = useState(false)
   const [push, setPush] = useState<PushStatus>('off')
+  const [pushSyncError, setPushSyncError] = useState('')
   const [online, setOnline] = useState(true)
 
   useEffect(() => {
@@ -244,6 +245,17 @@ export function FuelApp() {
   const measureDueAt = Number.isFinite(measuredTime)
     ? dateKey(new Date(measuredTime + MEASURE_EVERY_DAYS * DAY_MS))
     : todayKey
+  const nextReminder = useMemo(
+    () => getNextReminder({
+      now,
+      reminders,
+      meals,
+      waterMl: todayLog.waterMl,
+      waterTargetMl: target?.waterMl ?? 0,
+      measurementDue,
+    }),
+    [now, reminders, meals, todayLog.waterMl, target?.waterMl, measurementDue],
+  )
 
   const schedule = useMemo<PushSchedule>(
     () => ({
@@ -272,7 +284,11 @@ export function FuelApp() {
     if (!hydrated) return
     const tick = () => {
       const current = new Date()
-      setNow((prev) => (dateKey(prev) === dateKey(current) ? prev : current))
+      setNow((prev) => (
+        dateKey(prev) === dateKey(current) && prev.getHours() === current.getHours() && prev.getMinutes() === current.getMinutes()
+          ? prev
+          : current
+      ))
       fireDue(dueReminders({ now: current, ...latest.current }))
     }
     tick()
@@ -282,7 +298,11 @@ export function FuelApp() {
 
   useEffect(() => {
     if (!hydrated || push !== 'on') return
-    const id = window.setTimeout(() => void syncPush(schedule), 1200)
+    const id = window.setTimeout(() => {
+      void syncPush(schedule).then((synced) => {
+        setPushSyncError(synced ? '' : 'Reminder settings could not sync. Retry when you are online.')
+      })
+    }, 1200)
     return () => window.clearTimeout(id)
   }, [hydrated, push, schedule])
 
@@ -405,9 +425,16 @@ export function FuelApp() {
   }, [schedule])
 
   const disableBackground = useCallback(async () => {
-    await disablePush()
-    setPush('off')
+    const disabled = await disablePush()
+    if (disabled) setPush('off')
+    return disabled
   }, [])
+
+  const retryPushSync = useCallback(async () => {
+    const synced = await syncPush(schedule)
+    setPushSyncError(synced ? '' : 'Reminder settings could not sync. Retry when you are online.')
+    return synced
+  }, [schedule])
 
   function changeTab(next: Tab) {
     setTab(next)
@@ -448,6 +475,8 @@ export function FuelApp() {
             pushStatus={push}
             onEnablePush={enableBackground}
             onDisablePush={disableBackground}
+            pushSyncError={pushSyncError}
+            onRetryPushSync={retryPushSync}
           />
         ) : tab === 'exercise' ? (
           <ExerciseScreen
@@ -489,6 +518,7 @@ export function FuelApp() {
             workoutSummary={workoutSummary}
             onNavigate={changeTab}
             measurementDue={measurementDue}
+            nextReminder={nextReminder}
           />
         )}
       </main>

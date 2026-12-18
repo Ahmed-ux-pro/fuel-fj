@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { count, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { pushSubscriptions } from '@/lib/db/schema'
-import { sanitizeSchedule } from '@/lib/push-schedule'
+import { sanitizeSchedule, sanitizeTimeZone } from '@/lib/push-schedule'
 import { ensurePushLoop } from '@/lib/push-loop'
 
 export const dynamic = 'force-dynamic'
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid keys' }, { status: 400 })
   }
 
-  const timezone = isString(payload.timezone, 1, 64) ? payload.timezone : 'UTC'
+  const timezone = sanitizeTimeZone(payload.timezone)
   const schedule = sanitizeSchedule(payload.schedule)
 
   const existing = await db

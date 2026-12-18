@@ -166,8 +166,24 @@ export function nextDueAt(
   return candidates.length > 0 ? Math.min(...candidates) : null
 }
 
+export function sanitizeTimeZone(value: unknown) {
+  if (typeof value !== 'string' || value.length < 1 || value.length > 64) return 'UTC'
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value })
+    return value
+  } catch {
+    return 'UTC'
+  }
+}
+
 function safeTime(value: unknown, fallback: string) {
   return typeof value === 'string' && TIME_PATTERN.test(value) ? value : fallback
+}
+
+function safeDate(value: unknown) {
+  if (typeof value !== 'string' || !DATE_PATTERN.test(value)) return null
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : null
 }
 
 function safeInt(value: unknown, min: number, max: number, fallback: number) {
@@ -208,11 +224,11 @@ export function sanitizeSchedule(input: unknown): PushSchedule {
     waterEveryMin: safeInt(raw.waterEveryMin, 30, 240, 90),
     waterFrom: safeTime(raw.waterFrom, '08:00'),
     waterTo: safeTime(raw.waterTo, '21:00'),
-    measureDueAt: typeof raw.measureDueAt === 'string' && DATE_PATTERN.test(raw.measureDueAt) ? raw.measureDueAt : null,
+    measureDueAt: safeDate(raw.measureDueAt),
     meals,
     waterTargetMl: safeInt(raw.waterTargetMl, 0, 10_000, 0),
     muted: {
-      date: typeof raw.muted?.date === 'string' && DATE_PATTERN.test(raw.muted.date) ? raw.muted.date : '',
+      date: safeDate(raw.muted?.date) ?? '',
       meals: mutedMeals,
       water: raw.muted?.water === true,
     },

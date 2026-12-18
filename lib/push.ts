@@ -83,46 +83,36 @@ export async function enablePush(schedule: PushSchedule): Promise<PushStatus> {
   }
 }
 
-export async function syncPush(schedule: PushSchedule) {
-  const subscription = await currentSubscription()
-  if (!subscription) return
+export async function syncPush(schedule: PushSchedule): Promise<boolean> {
   try {
+    const subscription = await currentSubscription()
+    if (!subscription) return true
     await postSubscribe(subscription, schedule)
-  } catch {
-    // The next app open retries the sync.
-  }
-}
-
-export async function sendTestPush() {
-  const subscription = await currentSubscription()
-  if (!subscription) return false
-  try {
-    const response = await fetch('/api/push/test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoint: subscription.endpoint }),
-    })
-    return response.ok
+    return true
   } catch {
     return false
   }
 }
 
-export async function disablePush() {
+export async function disablePush(): Promise<boolean> {
   const subscription = await currentSubscription()
-  if (!subscription) return
+  if (!subscription) return true
+
   try {
-    await fetch('/api/push/subscribe', {
+    const response = await fetch('/api/push/subscribe', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ endpoint: subscription.endpoint }),
     })
+    if (!response.ok) return false
   } catch {
-    // Unsubscribing locally still stops delivery.
+    return false
   }
+
   try {
     await subscription.unsubscribe()
   } catch {
-    // Ignore: the browser may already have dropped it.
+    // The server subscription has already been removed, so delivery is stopped.
   }
+  return true
 }
