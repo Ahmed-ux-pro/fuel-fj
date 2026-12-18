@@ -1,12 +1,13 @@
 'use client'
 
-import { Flame, UserRound, type LucideIcon } from 'lucide-react'
+import { Dumbbell, Flame, UserRound, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export type Tab = 'fuel' | 'profile'
+export type Tab = 'fuel' | 'exercise' | 'profile'
 
 const ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'fuel', label: 'Fuel', icon: Flame },
+  { id: 'exercise', label: 'Exercise', icon: Dumbbell },
   { id: 'profile', label: 'Profile', icon: UserRound },
 ]
 

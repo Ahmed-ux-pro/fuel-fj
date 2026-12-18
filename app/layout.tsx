@@ -7,9 +7,9 @@ import './globals.css'
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space-grotesk' })
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' })
 
-const title = 'Fuel — Daily Calories, Macros & Water Calculator'
+const title = 'Fuel — Personalized Meals, Hydration & Workouts'
 const description =
-  'Calculate the calories you need to maintain your weight, your daily protein, carbs and fat, and how much water to drink based on your body, activity and weather.'
+  'Track workouts and get adaptive meal and hydration estimates based on your body measurements, training density and local weather.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

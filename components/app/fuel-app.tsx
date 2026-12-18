@@ -38,6 +38,9 @@ import { BottomNav, type Tab } from './bottom-nav'
 import { TodayScreen } from './today-screen'
 import { ProfileScreen } from './profile-screen'
 import { AddMealSheet } from './add-meal-sheet'
+import { ExerciseScreen } from './exercise-screen'
+import { normalizeWorkouts, summarizeWorkouts } from '@/lib/training'
+import type { WorkoutSession } from '@/lib/storage'
 
 export type Num = number | ''
 
@@ -52,6 +55,8 @@ export interface ProfileState {
   exerciseMinutes: Num
   climate: Climate
   humid: boolean
+  creatine: boolean
+  supplementFuelKcal: Num
 }
 
 export type UpdateProfile = <K extends keyof ProfileState>(key: K, value: ProfileState[K]) => void
@@ -67,12 +72,14 @@ const DEFAULT_PROFILE: ProfileState = {
   exerciseMinutes: 45,
   climate: 'mild',
   humid: false,
+  creatine: false,
+  supplementFuelKcal: 0,
 }
 
 const MEASUREMENT_KEYS: (keyof ProfileState)[] = ['age', 'weightKg', 'heightCm']
 const DAY_MS = 86_400_000
 
-function toPlan(p: ProfileState): Plan | null {
+function toPlan(p: ProfileState, workoutSummary: ReturnType<typeof summarizeWorkouts>): Plan | null {
   const valid =
     typeof p.age === 'number' && p.age >= 14 && p.age <= 100 &&
     typeof p.weightKg === 'number' && p.weightKg >= 30 && p.weightKg <= 300 &&
@@ -85,7 +92,12 @@ function toPlan(p: ProfileState): Plan | null {
     heightCm: p.heightCm as number,
     activity: p.activity,
     goal: p.goal,
-    exerciseMinutes: typeof p.exerciseMinutes === 'number' ? Math.max(0, p.exerciseMinutes) : 0,
+    exerciseMinutes: workoutSummary.todaySessions.length
+      ? workoutSummary.todayMinutes
+      : typeof p.exerciseMinutes === 'number' ? Math.max(0, p.exerciseMinutes) : 0,
+    exerciseIntensityFactor: workoutSummary.intensityFactor,
+    workoutFuelKcal: workoutSummary.todayFuelKcal,
+    supplementFuelKcal: typeof p.supplementFuelKcal === 'number' ? Math.max(0, p.supplementFuelKcal) : 0,
     climate: p.climate,
     humid: p.humid,
   })
@@ -100,6 +112,7 @@ export function FuelApp() {
   const [tab, setTab] = useState<Tab>('fuel')
   const [profile, setProfile] = useState<ProfileState>(DEFAULT_PROFILE)
   const [days, setDays] = useState<DayLogs>({})
+  const [workouts, setWorkouts] = useState<WorkoutSession[]>([])
   const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS)
   const [measuredAt, setMeasuredAt] = useState<string>('')
   const [now, setNow] = useState(() => new Date())
@@ -110,7 +123,15 @@ export function FuelApp() {
 
   useEffect(() => {
     const storedReminders = readJSON<Partial<ReminderSettings>>(KEYS.reminders, {})
-    setProfile({ ...DEFAULT_PROFILE, ...readJSON<Partial<ProfileState>>(KEYS.profile, {}) })
+    const storedProfile = readJSON<Partial<ProfileState>>(KEYS.profile, {}) || {}
+    const storedWorkouts = readJSON<unknown>(KEYS.workouts, [])
+    setProfile({
+      ...DEFAULT_PROFILE,
+      ...storedProfile,
+      creatine: typeof storedProfile.creatine === 'boolean' ? storedProfile.creatine : false,
+      supplementFuelKcal: typeof storedProfile.supplementFuelKcal === 'number' ? Math.max(0, Math.min(1000, storedProfile.supplementFuelKcal)) : 0,
+    })
+    setWorkouts(normalizeWorkouts(storedWorkouts))
     setDays(readJSON<DayLogs>(KEYS.days, {}))
     setReminders({
       ...DEFAULT_REMINDERS,
@@ -120,6 +141,7 @@ export function FuelApp() {
     setMeasuredAt(readJSON<string>(KEYS.measuredAt, '') || new Date().toISOString())
     const requested = new URLSearchParams(window.location.search).get('tab')
     if (requested === 'profile') setTab('profile')
+    else if (requested === 'exercise') setTab('exercise')
     else if (requested && ['fuel', 'today', 'meals'].includes(requested)) setTab('fuel')
     registerWorker()
       .then(() => pushStatus())
@@ -149,11 +171,18 @@ export function FuelApp() {
     if (hydrated && measuredAt) writeJSON(KEYS.measuredAt, measuredAt)
   }, [hydrated, measuredAt])
   useEffect(() => {
-    if (hydrated) setStorageFull(!writeJSON(KEYS.days, pruneDays(days)))
-  }, [hydrated, days])
+    if (!hydrated) return
+    const daysSaved = writeJSON(KEYS.days, pruneDays(days))
+    const workoutsSaved = writeJSON(KEYS.workouts, workouts.slice(0, 500))
+    setStorageFull(!daysSaved || !workoutsSaved)
+  }, [hydrated, days, workouts])
 
   const todayKey = dateKey(now)
-  const plan = useMemo(() => toPlan(profile), [profile])
+  const workoutSummary = useMemo(
+    () => summarizeWorkouts(workouts, typeof profile.weightKg === 'number' ? profile.weightKg : 75, now),
+    [workouts, profile.weightKg, now],
+  )
+  const plan = useMemo(() => toPlan(profile, workoutSummary), [profile, workoutSummary])
   const meals = useMemo(
     () => (plan ? splitMeals(plan).map((m) => ({ ...m, time: formatTime(reminders.mealTimes[m.id]) })) : []),
     [plan, reminders.mealTimes],
@@ -231,6 +260,13 @@ export function FuelApp() {
     if (MEASUREMENT_KEYS.includes(key)) setMeasuredAt(new Date().toISOString())
   }, [])
 
+  const addWorkout = useCallback((workout: WorkoutSession) => {
+    setWorkouts((previous) => [workout, ...previous].slice(0, 500))
+  }, [])
+  const removeWorkout = useCallback((id: string) => {
+    setWorkouts((previous) => previous.filter((workout) => workout.id !== id))
+  }, [])
+
   const updateToday = useCallback(
     (fn: (d: DayLog) => DayLog) => setDays((prev) => ({ ...prev, [todayKey]: fn(prev[todayKey] ?? EMPTY_DAY) })),
     [todayKey],
@@ -291,16 +327,16 @@ export function FuelApp() {
           className="sticky top-0 z-20 flex items-center justify-center gap-2 border-b border-border bg-secondary px-4 pb-2 pt-[max(env(safe-area-inset-top),0.5rem)] text-center text-xs font-medium text-foreground"
         >
           <WifiOff className="size-3.5 shrink-0" aria-hidden="true" />
-          Offline — your data is saved on this device.
+          Offline — your profile, workouts and meals are saved on this device.
         </p>
       )}
       <main className="flex-1 px-4 pb-32 pt-[max(env(safe-area-inset-top),1.5rem)]">
         {storageFull && (
           <p role="alert" className="mb-4 rounded-2xl bg-destructive/10 p-3 text-sm text-destructive">
-            Your phone storage for Fuel is full. Remove a few meal photos so new entries can be saved.
+            Device storage is full. Remove a few meal photos or old workout sessions so new entries can be saved.
           </p>
         )}
-        {tab === 'profile' || !plan ? (
+        {!plan || tab === 'profile' ? (
           <ProfileScreen
             profile={profile}
             update={update}
@@ -315,6 +351,18 @@ export function FuelApp() {
             pushStatus={push}
             onEnablePush={enableBackground}
             onDisablePush={disableBackground}
+          />
+        ) : tab === 'exercise' ? (
+          <ExerciseScreen
+            profile={profile}
+            update={update}
+            workouts={workouts}
+            summary={workoutSummary}
+            plan={plan}
+            measuredAt={measuredAt}
+            onNavigate={changeTab}
+            onAddWorkout={addWorkout}
+            onRemoveWorkout={removeWorkout}
           />
         ) : (
           <TodayScreen

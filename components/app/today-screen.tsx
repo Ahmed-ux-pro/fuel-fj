@@ -77,7 +77,7 @@ export function TodayScreen({
             </p>
             <button
               type="button"
-              onClick={() => onNavigate('profile')}
+          onClick={() => onNavigate('exercise')}
               className="h-9 w-fit rounded-full bg-foreground px-4 text-sm font-medium text-background"
             >
               Update now

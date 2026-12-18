@@ -29,6 +29,20 @@ export interface DayLog {
 
 export type DayLogs = Record<string, DayLog>
 
+export type WorkoutKind = 'strength' | 'cardio' | 'mobility'
+
+export interface WorkoutSession {
+  id: string
+  title: string
+  kind: WorkoutKind
+  durationMin: number
+  sets: number
+  reps: number
+  loadKg: number
+  effort: number
+  loggedAt: string
+}
+
 export interface ReminderSettings {
   enabled: boolean
   mealTimes: Record<MealId, string>
@@ -54,6 +68,7 @@ export const KEYS = {
   days: 'fuel:days',
   reminders: 'fuel:reminders',
   measuredAt: 'fuel:measured-at',
+  workouts: 'fuel:workouts',
   fired: 'fuel:fired',
 } as const
 
